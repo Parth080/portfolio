@@ -440,7 +440,7 @@
 /* ---- What I do, and what came of it: one scene each, with the figure standing on the floor. */
 .scene {
   @variant lively {
-    height: 230svh;
+    height: 200svh;
     view-timeline: --scene;
   }
 }

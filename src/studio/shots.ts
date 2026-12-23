@@ -99,7 +99,10 @@ type Take = {
   to?: Partial<Shot>;
   fit?: { top: number; low: number; wide: number };
 };
-/** Each section of the page has a shot. The camera drifts through it, then moves on to the next. */
+/**
+ * Each section of the page has a shot. The camera drifts through it, then moves on to the next. The robot turns one way
+ * through a scene and the other way through the one after, so that it never swings back in between.
+ */
 const takes = {
   /** Where the page shows the robot in the dark, see `Screen.robot`. */
   hello: { wide: { from: {} } },
@@ -109,19 +112,19 @@ const takes = {
       from: {
         ...gone,
         voice: 0,
-        high: 3.9,
+        high: 4.3,
         y: 1.5,
         side: 0.42,
-        turn: -12,
+        turn: 2,
         pitch: 6,
         mark: 0.7,
         sound: 0,
       },
-      to: { voice: 1, high: 3.4, turn: -26, mark: 1, sound: 1 },
+      to: { voice: 1, high: 3.4, turn: -28, mark: 1, sound: 1 },
     },
     tall: {
-      from: { ...upright, ...gone, voice: 0, turn: 14 },
-      to: { turn: -14 },
+      from: { ...upright, ...gone, voice: 0, turn: 16 },
+      to: { turn: -18 },
       fit: { top: 3.05, low: 0.7, wide: 2.5 },
     },
   },
@@ -133,19 +136,19 @@ const takes = {
         voice: 1,
         head: 1,
         mouth: 0,
-        high: 3.4,
+        high: 3.7,
         y: 2.6,
         side: 0.45,
-        turn: -4,
+        turn: -30,
         pitch: 5,
         mark: 1.7,
         track: 0,
       },
-      to: { mouth: 1, high: 3, turn: -16, mark: 2, track: 1 },
+      to: { mouth: 1, high: 3, turn: -8, mark: 2, track: 1 },
     },
     tall: {
-      from: { ...upright, ...gone, voice: 1, head: 1, mouth: 0 },
-      to: { turn: -8 },
+      from: { ...upright, ...gone, voice: 1, head: 1, mouth: 0, turn: -24 },
+      to: { turn: 6 },
       fit: { top: 4.35, low: 1.9, wide: 2.6 },
     },
   },
@@ -162,7 +165,7 @@ const takes = {
         high: 4.5,
         y: 2.62,
         side: 0.46,
-        turn: -8,
+        turn: -4,
         pitch: 7,
         mark: 2.7,
       },
@@ -171,7 +174,7 @@ const takes = {
         eyes: 1,
         high: 4.7,
         y: 2.45,
-        turn: -20,
+        turn: -26,
         mark: 3,
         paper: 1,
         scan: 1,
@@ -187,7 +190,7 @@ const takes = {
         screen: 0,
         eyes: 0,
       },
-      to: { turn: -10 },
+      to: { turn: -18 },
       fit: { top: 5, low: 0.9, wide: 2.9 },
     },
   },
@@ -198,18 +201,19 @@ const takes = {
         ...whole,
         arms: 0,
         legs: -1,
-        high: 4.9,
+        high: 5.6,
         y: 2.3,
         side: 0.46,
-        turn: -10,
+        turn: -28,
         pitch: 6,
         mark: 3.7,
         doubt: 0,
       },
-      to: { arms: 1, high: 5, y: 2.25, turn: -18, mark: 4, doubt: 1 },
+      to: { arms: 1, high: 5, y: 2.25, turn: -6, mark: 4, doubt: 1 },
     },
     tall: {
-      from: { ...upright, arms: 0, legs: -1 },
+      from: { ...upright, arms: 0, legs: -1, turn: -22 },
+      to: { turn: 8 },
       fit: { top: 5, low: 1, wide: 3.3 },
     },
   },
@@ -219,15 +223,15 @@ const takes = {
       from: {
         ...whole,
         legs: 0,
-        high: 6.1,
+        high: 5.8,
         y: 1.9,
         side: 0.48,
-        turn: -34,
+        turn: -2,
         pitch: 7,
         mark: 4.7,
         crowd: 0,
       },
-      to: { legs: 1, high: 6.5, y: 1.95, turn: -20, mark: 5, crowd: 1 },
+      to: { legs: 1, high: 6.5, y: 1.95, turn: -26, mark: 5, crowd: 1 },
     },
     tall: {
       from: upright,
@@ -411,7 +415,7 @@ const drift = (t: number, least: number) => least * t + (1 - least) * ease(t);
  */
 const FIRST = [0.04, 0.44] as const;
 /** When the document is read. The page uses it too, to show what has been found. */
-export const SCAN = [0.38, 0.86] as const;
+export const SCAN = [0.36, 0.92] as const;
 const timing: Partial<Record<keyof Shot, readonly [number, number]>> = {
   ...Object.fromEntries(Object.keys(whole).map((part) => [part, FIRST])),
   mark: FIRST,
@@ -420,7 +424,7 @@ const timing: Partial<Record<keyof Shot, readonly [number, number]>> = {
   paper: [0.1, 0.36],
   scan: SCAN,
   doubt: [0.3, 0.5],
-  crowd: [0.26, 0.86],
+  crowd: [0.22, 0.96],
 };
 /** These follow the scrolling as it is, without starting and stopping softly. */
 const plain = ["scan", "crowd"];
@@ -477,11 +481,11 @@ export function take(
   return onward(name, shot, k, count);
 }
 
-/** Sections with several stops: the camera rests at each of them and moves on in between. */
+/** Sections with several stops: the camera lingers at each of them and moves on in between. */
 function onward(name: ShotName, shot: Shot, k: number, count: number) {
   const along = k * Math.max(0, count - 1);
   const i = Math.floor(along);
-  const at = i + ease(clamp((along - i - 0.18) / 0.64));
+  const at = i + drift(along - i, 0.22);
   if (name === "projects") shot.cover = at;
   if (name === "work") shot.walk = at;
   return shot;

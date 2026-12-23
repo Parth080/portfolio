@@ -308,7 +308,7 @@ describe("the camera", () => {
     expect(stationAt(99999, stations, 900).name).toBe("contact");
   });
 
-  it("rests with each project in front and in each frame of light, however many there are", () => {
+  it("lingers with each project in front and in each frame of light, however many there are", () => {
     for (const [name, key] of [
       ["projects", "cover"],
       ["work", "walk"],
@@ -317,7 +317,11 @@ describe("the camera", () => {
         for (let i = 0; i < count; i++) {
           const at = (k: number) => take(name, k, desk, count)[key];
           expect(at(i / (count - 1))).toBeCloseTo(i);
-          if (i < count - 1) expect(at((i + 0.1) / (count - 1))).toBeCloseTo(i);
+          if (i === count - 1) continue;
+          // Slow there, but on the move with every step of the scroll.
+          const soon = at((i + 0.1) / (count - 1)) - i;
+          expect(soon).toBeGreaterThan(0.015);
+          expect(soon).toBeLessThan(0.05);
         }
     expect(take("projects", 0, desk, 1).cover).toBe(0);
     expect(take("projects", 0.5, phone, 6).cover).toBe(0);
