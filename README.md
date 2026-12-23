@@ -26,6 +26,7 @@ To see the site as visitors get it, run `pnpm build` and `pnpm start`. Pages are
 | Résumé download                                                 | `public/parth-abhang-resume.pdf`                      |
 | Colours and type                                                | `src/app/globals.css`                                 |
 | What the robot says and reads out                               | `src/studio/lines.json`                               |
+| The invoice it reads                                            | `src/studio/document.ts`                              |
 | The robot's parts, paint and light                              | `robot.ts`, `skins.ts` and `light.ts` in `src/studio` |
 | Where the camera stands in each section                         | `src/studio/shots.ts`                                 |
 
@@ -36,6 +37,8 @@ The home page shows the first six projects. All of them are at `/projects`.
 ## The 3D scene
 
 `src/components/studio/studio.tsx` starts it once the page has loaded, and it stays while visitors move between pages. Sections of the page name their shot with `data-shot`; `src/studio/stage.ts` reads where they are and moves the camera along.
+
+Where frames arrive too slowly, `src/studio/pace.ts` draws fewer pixels, and takes that back if it doesn't help.
 
 People who asked for less motion or less data, devices without 3D and browsers without JavaScript get pictures from `public/studio` instead, in a layout of their own: see the `calm` variant in `src/app/globals.css`.
 
