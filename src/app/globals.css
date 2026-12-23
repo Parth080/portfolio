@@ -507,9 +507,9 @@
     padding-bottom: 0.7em;
     visibility: hidden;
     will-change: transform;
-  }
-  @variant upright {
-    max-width: 86vw;
+    @media (max-aspect-ratio: 9 / 10) {
+      max-width: 86vw;
+    }
   }
 }
 /* Both only exist without the 3D scene, which has a figure and a robot of its own. */
