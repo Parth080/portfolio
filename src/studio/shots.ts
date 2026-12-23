@@ -416,7 +416,7 @@ export const RING =
   "(min-width: 60rem) and (min-height: 34.01rem) and (min-aspect-ratio: 9/10) and (prefers-reduced-motion: no-preference)";
 /** When it walks through the jobs one by one instead of next to a list. Has to match the variant `walk` in globals.css. */
 export const WALK =
-  "(min-width: 60rem) and (min-height: 36rem) and (min-aspect-ratio: 9/10) and (prefers-reduced-motion: no-preference), (max-aspect-ratio: 9/10) and (min-height: 44rem) and (prefers-reduced-motion: no-preference)";
+  "(min-width: 60rem) and (min-height: 37.5rem) and (min-aspect-ratio: 9/10) and (prefers-reduced-motion: no-preference), (max-aspect-ratio: 9/10) and (min-height: 44rem) and (prefers-reduced-motion: no-preference)";
 /**
  * When pictures stand in for the 3D scene: less motion wished for, or a window too low for scenes that fill the screen,
  * like a phone held sideways. Has to match the variants `lively` and `calm` in globals.css.

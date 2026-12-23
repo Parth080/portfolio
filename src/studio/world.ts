@@ -148,8 +148,9 @@ export class World {
     this.page = { w, h, edge, column: tall ? -9 : column };
     const work = take("work", 0, screen);
     this.gates.size(work, screen);
+    // Up to where the text ends, or nearly to the edge of the screen.
     const room = ({ side, high }: Shot, end: number) =>
-      ((side - (tall ? -1 : end)) * screen.aspect * high) / 2;
+      ((side - (tall ? -0.93 : end)) * screen.aspect * high) / 2;
     this.room = {
       study: room(take("research", 1, screen), column),
       gates: room(work, screen.jobs),

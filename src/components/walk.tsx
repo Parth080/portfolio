@@ -9,7 +9,8 @@ const clamp = (v: number, most: number) => Math.min(most, Math.max(0, v));
 /**
  * Shows the text of the place the robot is at. A frame of light on its way to the robot uncovers the next text and
  * covers the last one, exactly along its post, or along its beam on upright screens. While the robot stands still, a
- * light runs down the text, as far as the page has been scrolled.
+ * light runs down the text, as far as the page has been scrolled. On phones it runs along under one name after the
+ * other, and only the text of that one is there.
  */
 export function Walk() {
   const mark = useRef<HTMLSpanElement>(null);
@@ -38,7 +39,10 @@ export function Walk() {
     const clear = () => {
       laid = false;
       for (const role of roles) role.removeAttribute("style");
-      for (const { list } of lists) list?.removeAttribute("style");
+      for (const { list, rows } of lists) {
+        list?.removeAttribute("style");
+        for (const row of rows) row.removeAttribute("data-told");
+      }
       for (const link of links) {
         link.removeAttribute("style");
         link.removeAttribute("aria-current");
@@ -74,6 +78,10 @@ export function Walk() {
         const [top, bottom] = ends[i].slice(row);
         const read = top + (bottom - top) * (at - row);
         list?.style.setProperty("--read", `${read.toFixed(1)}px`);
+        list?.style.setProperty("--along", (at - row).toFixed(3));
+        rows.forEach((one, n) => {
+          one.toggleAttribute("data-told", n === row);
+        });
       });
       const here = Math.round(walk);
       links.forEach((link, i) => {

@@ -273,7 +273,10 @@ export class Stage {
       .sort((a, b) => a.from - b.from);
     if (found.length > 0) this.stations = found;
     this.jobs = inPage('[data-shot="work"] li[data-say]');
-    this.things = inPage('[data-shot="work"] [data-form]');
+    // Not each for itself: on phones they are only their name and their text, without a box around both.
+    this.things = this.jobs.flatMap((job) => [
+      ...job.querySelectorAll<HTMLElement>("[data-form]"),
+    ]);
     this.solid = inPage("[data-solid]").map(place);
     const panel = inPage("[data-behind]")[0]?.getBoundingClientRect();
     this.behind = panel

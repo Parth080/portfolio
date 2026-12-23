@@ -36,7 +36,7 @@
 @custom-variant walk {
   @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
     @media (
-        (min-width: 60rem) and (min-height: 36rem) and (
+        (min-width: 60rem) and (min-height: 37.5rem) and (
           min-aspect-ratio: 9 / 10
         )
       ) or ((max-aspect-ratio: 9 / 10) and (min-height: 44rem)) {
@@ -617,7 +617,7 @@
 }
 .voice-written {
   display: block;
-  font-size: 1.32em;
+  font-size: min(1.32em, 6.1vw);
   font-weight: 560;
   letter-spacing: -0.02em;
 }
@@ -857,6 +857,10 @@
     padding-block: max(5.25rem, 11.5svh) max(1rem, 4svh);
     font-size: clamp(0.9375rem, 1.85svh, 1.1875rem);
     line-height: 1.45;
+    @media (max-height: 48rem) {
+      padding-block: 4.85rem max(1rem, 3svh);
+      line-height: 1.38;
+    }
     @media (max-aspect-ratio: 9 / 10) {
       padding-top: 5rem;
       font-size: min(1.0625rem, max(0.875rem, 1.78svh));
@@ -908,6 +912,9 @@
   @variant walk {
     font-size: min(clamp(2.25rem, 1rem + 4.2vw, 5.75rem), 10.5svh);
     line-height: 1;
+    @media (max-height: 48rem) {
+      font-size: min(clamp(2.25rem, 1rem + 4.2vw, 5.75rem), 8.6svh);
+    }
     @media (max-aspect-ratio: 9 / 10) {
       font-size: min(11.5vw, 5.4svh);
     }
@@ -950,6 +957,10 @@
   }
   @variant walk {
     margin-top: 1.5em;
+    @media (max-height: 48rem) {
+      gap: 0.45em;
+      margin-top: 1em;
+    }
   }
   @media (max-aspect-ratio: 9 / 10) {
     gap: 0.5em;
@@ -986,6 +997,69 @@
       translate: 0 calc(var(--read, 0px) - 100%);
       @media (max-width: 59.99rem) {
         left: -0.75rem;
+      }
+    }
+    /* Phones: only the names of all of it, and one text at a time. The rest of the screen is for the robot. */
+    @media (max-width: 47.99rem) and (max-aspect-ratio: 9 / 10) {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0;
+      clip-path: none;
+      &::before {
+        display: none;
+      }
+      /* Fills a row below the names. All of the texts lie on top of each other in it, so it is as tall as the longest. */
+      &::after {
+        content: "";
+        order: 1;
+        flex: 0 0 100%;
+      }
+      & > div {
+        display: contents;
+      }
+      & dt {
+        position: relative;
+        margin-right: 1.15em;
+        padding-block: 0.4em;
+        color: var(--color-muted);
+        transition: color 260ms;
+        &::after {
+          content: "";
+          position: absolute;
+          inset: auto 0 0.05em;
+          height: 3px;
+          border-radius: 3px;
+          background: var(--color-lamp);
+          box-shadow: 0 0 0.75rem 1px rgb(255 214 170 / 0.75);
+          opacity: 0;
+          transform-origin: 0 50%;
+        }
+      }
+      & dd {
+        order: 2;
+        flex: 0 0 100%;
+        margin: 0.45em 0 0 -100%;
+        font-size: 1.15em;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 200ms;
+      }
+      & > [data-told] > dt::after {
+        scale: var(--along, 0) 1;
+      }
+      & > [data-said],
+      &:not(:has(> [data-said])) > [data-told] {
+        & > dt {
+          color: var(--color-ink);
+          &::after {
+            opacity: 1;
+          }
+        }
+        & > dd {
+          color: var(--color-ink);
+          opacity: 1;
+          pointer-events: auto;
+        }
       }
     }
   }

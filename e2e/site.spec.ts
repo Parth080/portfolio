@@ -243,6 +243,42 @@ test("on the walk one line after the other is told, and pointing at one picks it
   await expect.poll(only(2)).toBe(true);
 });
 
+test("on a phone the walk shows the text of one line at a time, and tapping a name shows its own", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const page = await context.newPage();
+  await page.goto("/");
+  await live(page);
+  const lines = page.locator(".career-role").first().locator("[data-form]");
+  const shows = () =>
+    lines
+      .locator("dd")
+      .evaluateAll((all) => all.map((e) => getComputedStyle(e).opacity));
+  const only = (i: number) => async () =>
+    (await shows()).every((v, at) => v === (at === i ? "1" : "0"));
+  for (const i of [0, 4]) {
+    await page.locator(".career").evaluate(
+      (section, k) =>
+        scrollTo({
+          top: section.getBoundingClientRect().top + scrollY + k * innerHeight,
+          behavior: "instant",
+        }),
+      (i + 0.5) * TELL,
+    );
+    await expect.poll(only(i)).toBe(true);
+  }
+  await lines.nth(1).locator("dt").tap();
+  await expect.poll(only(1)).toBe(true);
+  // All of the names and the text are above the robot, on the screen.
+  await expect(lines.nth(1).locator("dd")).toBeInViewport({ ratio: 1 });
+  await context.close();
+});
+
 test("the voice reads another line when asked", async ({ page }) => {
   await page.goto("/");
   await live(page);
