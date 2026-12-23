@@ -9,6 +9,7 @@ import {
   type Shot,
   type ShotName,
   type Station,
+  SWAY,
   shotAt,
   stationAt,
   take,
@@ -341,8 +342,11 @@ export class Stage {
     this.gaze(name);
     const k = 1 - Math.exp(-dt * 2.6);
     const { pointer, lean } = this;
-    lean.x += ((pointer.inside ? pointer.x * 0.075 : 0) - lean.x) * k;
-    lean.y += ((pointer.inside ? pointer.y * -0.03 : 0) - lean.y) * k;
+    const far = pointer.inside
+      ? 1 + (SWAY.walking - 1) * Math.min(1, this.shot.gates)
+      : 0;
+    lean.x += (pointer.x * SWAY.x * far - lean.x) * k;
+    lean.y += (pointer.y * -SWAY.y * far - lean.y) * k;
     world.aim(this.standing(this.shot), lean);
     world.step(dt);
     world.draw();

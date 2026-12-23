@@ -26,12 +26,12 @@ import {
 import { Act } from "./act";
 import { Covers } from "./covers";
 import { Figures } from "./figures";
-import { GATE, Gates } from "./gates";
+import { Gates } from "./gates";
 import { createLight, type Light } from "./light";
 import { Paper } from "./paper";
 import { buildRobot, type Robot } from "./robot";
 import { createFloor, glow, glowAt, wall } from "./room";
-import { lens, MARKS, type Screen, type Shot, take } from "./shots";
+import { GATE, lens, MARKS, type Screen, type Shot, take } from "./shots";
 import { createSkins, LAMP, type Skins } from "./skins";
 import { Crowd, Row } from "./voices";
 
@@ -147,8 +147,7 @@ export class World {
         text: screen.texts[mark.shot] ?? 0,
       });
     });
-    const work = take("work", 0, screen);
-    this.gates.size(lens(work), work.side, w / h);
+    this.gates.size(take("work", 0, screen), w / h);
     this.paper.tall = screen.tall;
     this.gather(screen);
     this.renderer.setPixelRatio(ratio);

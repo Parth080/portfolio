@@ -14,11 +14,14 @@ import { boxes, found, line, PRINT, reached } from "./document";
 import lines from "./lines.json";
 import {
   type Built,
+  between,
+  GATE,
   isShot,
   lens,
   MARKS,
   type Screen,
   type Station,
+  SWAY,
   shotAt,
   stationAt,
   take,
@@ -202,6 +205,31 @@ describe("the camera", () => {
           expect(
             lens(shotAt(y, stations, screen), { x: 0, y: lean }).eye[1],
           ).toBeGreaterThan(0.1);
+  });
+
+  it("keeps the next frame of light off the text while the robot rests, wherever the pointer is", () => {
+    for (let aspect = 1; aspect < 3.6; aspect += 0.05) {
+      const work = take("work", 0, { ...desk, aspect });
+      const z = between(work, aspect) - GATE.behind;
+      for (const x of [-1, 0, 1])
+        for (const y of [-1, 0, 1]) {
+          const { eye, back, tan, pitch } = lens(work, {
+            x: x * SWAY.x * SWAY.walking,
+            y: y * SWAY.y * SWAY.walking,
+          });
+          // Its left post as this camera sees it: how far to the right, and how far away.
+          const yaw = Math.asin(eye[0] / back / Math.cos(pitch));
+          const [px, py, pz] = [-GATE.wide / 2, 2.2 - work.y, z];
+          const right = px * Math.cos(yaw) - pz * Math.sin(yaw);
+          const away =
+            back -
+            (px * Math.sin(yaw) + pz * Math.cos(yaw)) * Math.cos(pitch) -
+            py * Math.sin(pitch);
+          const seen =
+            away < 0.05 ? -9 : work.side + right / away / tan / aspect;
+          expect(seen, `${aspect.toFixed(2)}, ${x}, ${y}`).toBeLessThan(-1);
+        }
+    }
   });
 
   it("knows which section is on screen", () => {

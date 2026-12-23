@@ -537,6 +537,21 @@ export const stationAt = (y: number, stations: Station[], screen: number) =>
 /** How far the body floats while it has no legs to stand on. */
 export const lift = ({ legs }: Shot) => (1 - Math.max(0, legs)) * 0.75;
 
+/** How far the camera leans toward the pointer, in radians. On the walk, next to all that text, it is calmer. */
+export const SWAY = { x: 0.075, y: 0.03, walking: 0.4 };
+
+/** A frame of light in metres. The robot fits through with its arms down, and rests a little in front of it. */
+export const GATE = { wide: 3.9, high: 4.5, thick: 0.05, behind: 0.5 };
+
+/** Metres from one frame to the next: while the robot rests, the one to come waits beyond the left edge, sway or not. */
+export function between(work: Shot, aspect: number) {
+  const { back, tan } = lens(work);
+  const sway = SWAY.x * SWAY.walking;
+  const near =
+    (GATE.wide / 2 - back * sway) / (tan * aspect * (work.side + 1.05) - sway);
+  return Math.max(back * 0.84, back - near + GATE.behind);
+}
+
 /** The camera for a shot, `lean` radians to the side and up. */
 export function lens(shot: Shot, lean = { x: 0, y: 0 }) {
   const tan = Math.tan((shot.fov * Math.PI) / 360);

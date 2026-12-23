@@ -12,13 +12,8 @@ import {
   Vector3,
 } from "three/webgpu";
 import { block, Model } from "./shapes";
-import type { Shot } from "./shots";
+import { between, GATE, type Shot } from "./shots";
 import { LAMP, type Skins } from "./skins";
-
-/** One frame in metres. The robot fits through with its arms down. */
-export const GATE = { wide: 3.9, high: 4.5, thick: 0.05 };
-/** How far behind the robot a frame stands while the robot rests in it. */
-const BEHIND = 0.5;
 
 /** Where a frame is on the page, in pixels: its left post, and the beam on top. */
 export type Post = { left: number; top: number };
@@ -34,7 +29,7 @@ export class Gates {
   private plane = new PlaneGeometry(1.6, 0.3);
   private prints: CanvasTexture[] = [];
   private materials: MeshBasicNodeMaterial[] = [];
-  /** Metres from one frame to the next: far enough that the one to come can't be seen yet. */
+  /** Metres from one frame to the next. */
   private apart = 11;
 
   constructor(skins: Skins, dates: readonly string[], font: string) {
@@ -92,19 +87,12 @@ export class Gates {
     return new Mesh(this.plane, material);
   }
 
-  /** For a camera like `lens`: `back` is how far it is from the robot, which stands at `side` on the screen. */
-  size(
-    { back, tan }: { back: number; tan: number },
-    side: number,
-    aspect: number,
-  ) {
-    // So close to the camera that its left post is just beyond the edge of the screen.
-    const beyond = GATE.wide / 2 / (tan * aspect * (side + 1.08));
-    this.apart = Math.max(back * 0.84, back - beyond + BEHIND);
+  size(work: Shot, aspect: number) {
+    this.apart = between(work, aspect);
   }
 
   private z(i: number, walk: number) {
-    return (i - walk) * this.apart - BEHIND;
+    return (i - walk) * this.apart - GATE.behind;
   }
 
   aim({ gates, walk }: Shot) {
