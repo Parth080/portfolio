@@ -148,8 +148,8 @@ test("wherever the page stops, the number of the topic is there", async ({
   const labels = scene.locator(".scene-label");
   const count = await labels.count();
   for (let i = 0; i < count; i++)
-    // Right after it has taken over from the last one, and right before the next one does.
-    for (const at of [i + 0.02, i + 0.98]) {
+    // Right after it has taken over from the last one, or after the scene has come in, and right before it is over.
+    for (const at of [i + (i ? 0.02 : 0.12), i + 0.98]) {
       await scene.evaluate((e, k) => {
         const { top, height } = e.getBoundingClientRect();
         scrollTo({
@@ -157,8 +157,10 @@ test("wherever the page stops, the number of the topic is there", async ({
           behavior: "instant",
         });
       }, at / count);
-      await expect(labels.nth(i), `at ${at}`).toHaveCSS("opacity", "1");
-      await expect(labels.filter({ visible: true })).toHaveCount(1);
+      const shown = labels.filter({ visible: true });
+      await expect(shown, `at ${at}`).toHaveCount(1);
+      await expect(labels.nth(i), `at ${at}`).toBeVisible();
+      await expect(shown).toHaveCSS("opacity", "1");
     }
 });
 
