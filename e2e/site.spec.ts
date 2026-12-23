@@ -80,10 +80,18 @@ test("the robot starts, and every scene has its say", async ({ page }) => {
     await toMiddle(scene);
     await expect(scene.getByRole("heading")).toBeInViewport();
     await expect(scene.locator(".scene-text")).toHaveCSS("opacity", "1");
-    // The figure stands in the room, not on the page.
+    // The figure stands in the room, not on the page. Its label is on the page, right above it.
     await expect(scene.locator(".scene-figure")).toBeHidden();
+    await expect(scene.locator(".scene-label")).toHaveCSS("opacity", "1");
+    const [text, label] = [
+      await scene.locator(".scene-text").boundingBox(),
+      await scene.locator(".scene-label").boundingBox(),
+    ];
+    if (!text || !label) throw new Error("The scene isn't on screen");
+    expect(label.y).toBeGreaterThanOrEqual(text.y + text.height - 1);
+    expect(label.y + label.height).toBeLessThan(900);
   }
-  for (const name of ["Where I did it", "What I build with", "Say hi"]) {
+  for (const name of ["Where I built it", "What I build with", "Let’s talk."]) {
     await toMiddle(page.getByRole("heading", { name }));
     await expect(page.getByRole("heading", { name })).toBeInViewport();
   }
@@ -101,6 +109,7 @@ test("the links in the header land where their sections begin", async ({
   for (const [link, id] of [
     ["Projects", "projects"],
     ["Experience", "experience"],
+    ["Skills", "skills"],
     ["Contact", "contact"],
   ]) {
     await menu.getByRole("link", { name: link }).click();
@@ -114,6 +123,63 @@ test("the links in the header land where their sections begin", async ({
       "true",
     );
   }
+});
+
+test("the mark in the header flies back to the top", async ({ page }) => {
+  await page.goto("/");
+  await live(page);
+  await toMiddle(page.locator("#contact"));
+  await page.locator(".home-link").click();
+  // The text is out of the way for as long as the camera flies.
+  await expect(page.locator("html[data-gliding]")).toBeAttached();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+  await expect(page.locator("html[data-gliding]")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator("#main")).toBeFocused();
+  await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
+});
+
+test("the walk shows one job at a time, and its links lead to each", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await live(page);
+  await toMiddle(page.getByRole("heading", { name: "Where I built it" }));
+  const links = page.getByRole("navigation", { name: "Places" });
+  const roles = page.locator(".career-role");
+  const count = await roles.count();
+  expect(await links.getByRole("link").count()).toBe(count);
+  /** How much of each text the frames of light leave open, 0 to 1. */
+  const open = () =>
+    roles.evaluateAll((all) =>
+      all.map((role) => {
+        const [, right, , left] = getComputedStyle(role)
+          .clipPath.replace(/^inset\(|\)$/g, "")
+          .split(" ")
+          .map((v) => Number.parseFloat(v) || 0);
+        return Math.max(0, 1 - (left + right) / role.clientWidth);
+      }),
+    );
+  // There and back, so that the frames pass over the texts in both directions.
+  for (const at of [1, count - 1, 0]) {
+    const link = links.getByRole("link").nth(at);
+    await link.click();
+    await expect(link).toHaveAttribute("aria-current", "true");
+    await expect
+      .poll(async () => (await open()).map((k) => Math.round(k * 50) / 50))
+      .toEqual(Array.from({ length: count }, (_, i) => Number(i === at)));
+  }
+});
+
+test("the voice reads another line when asked", async ({ page }) => {
+  await page.goto("/");
+  await live(page);
+  const button = page.getByRole("button", { name: "Read another one" });
+  await toMiddle(page.locator("[data-shot=voice]"));
+  const line = button.locator(".voice-written");
+  const before = await line.innerText();
+  await button.click();
+  await expect(line).not.toHaveText(before);
 });
 
 test("a project opens from its cover, and coming back lands in front of it", async ({
@@ -307,7 +373,7 @@ test("without JavaScript the page can be read, projects open and messages arrive
   await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
   await standsStill(page);
   // Nothing on offer that couldn't work.
-  await expect(page.getByText("Try another one")).toBeHidden();
+  await expect(page.getByText("Read another one")).toBeHidden();
   await expect(page.getByText("Copy email")).toBeHidden();
   const project = projects(page).first();
   const name = await project.locator("h3").innerText();
