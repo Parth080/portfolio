@@ -403,6 +403,8 @@ export const STILL =
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 /** Slow at both ends. */
 export const ease = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
+/** The same, but it never quite stands still: `least` of its way it goes evenly. Scrolling always has to show. */
+const drift = (t: number, least: number) => least * t + (1 - least) * ease(t);
 /**
  * Which stretch of a scene each thing happens in, from 0 to 1. The part a scene is about and its figure come
  * together first. Whatever isn't here takes the whole scene.
@@ -526,7 +528,7 @@ export function shotAt(y: number, stations: Station[], screen: Screen): Shot {
     // A section no taller than the screen has nothing to go through, so it leaves from where it began.
     take(here.name, span > 0 ? 1 : 0, screen, here.count),
     take(after.name, 0, screen, after.count),
-    ease((y - here.to) / (after.from - here.to)),
+    drift((y - here.to) / (after.from - here.to), 0.3),
   );
 }
 

@@ -3,6 +3,7 @@
 import Lenis from "lenis";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
+import { Wheel } from "@/lib/wheel";
 import { ease } from "@/studio/shots";
 import { speech } from "@/studio/speech";
 
@@ -43,7 +44,8 @@ function placeOf(spot: Element | null) {
 
 /**
  * Evens out the steps of a mouse wheel, so the camera glides, and turns links within the page into camera moves.
- * Touch keeps the device's own scrolling, and people who asked for less motion get theirs as it was.
+ * Fingers, on a screen or a trackpad, keep the device's own scrolling, and people who asked for less motion get theirs
+ * as it was.
  */
 export function SmoothScroll() {
   const lenis = useRef<Lenis>(null);
@@ -64,11 +66,17 @@ export function SmoothScroll() {
       if (motion.matches) return;
       const scroll = new Lenis({
         autoRaf: true,
-        lerp: 0.14,
         stopInertiaOnNavigate: true,
       });
-      // A finger on the page always wins.
+      const wheel = new Wheel();
       scroll.on("virtual-scroll", ({ event }) => {
+        if (event instanceof WheelEvent) {
+          const pull = wheel.follow(event, devicePixelRatio);
+          scroll.options.smoothWheel = pull !== null;
+          if (pull !== null) scroll.options.lerp = pull;
+          return;
+        }
+        // A finger on the page always wins.
         if (event.type !== "touchmove" || !("gliding" in root.dataset)) return;
         speech.tell("glide", null);
         show();

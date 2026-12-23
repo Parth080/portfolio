@@ -360,7 +360,7 @@ export class Stage {
   /** Keeps up with the scrolling, a little behind it. */
   private follow(goal: Shot, dt: number) {
     this.journey = Math.max(0, this.journey - dt);
-    const hurry = this.journey > 0 ? 2.6 + (1.6 - this.journey) * 2 : 8;
+    const hurry = this.journey > 0 ? 2.6 + (1.6 - this.journey) * 2 : 14;
     // Figures of the scenes in between don't have to light up on the way.
     if (Math.abs(goal.mark - this.shot.mark) > 1) this.shot.mark = goal.mark;
     this.shot = blend(this.shot, goal, 1 - Math.exp(-dt * hurry));
