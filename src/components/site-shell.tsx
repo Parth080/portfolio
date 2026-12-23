@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
-import { story } from "@/content/profile";
+import { education, roles, story } from "@/content/profile";
 import { SiteHeader } from "./site-header";
 import { SmoothScroll } from "./smooth-scroll";
 import { Studio } from "./studio/studio";
 
 /** The giant figures: one for each scene of the story, and one for pages that don't exist. See MARKS in src/studio/shots.ts. */
 const figures = [...story.map(({ figure }) => figure), "404"];
+/** What stands over the frames of light: when each place began. */
+const dates = [...roles, education].map(({ since }) => since);
 
 /** What every public page has around it. */
 export function SiteShell({ children }: { children: ReactNode }) {
@@ -17,7 +19,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
       >
         Skip to content
       </a>
-      <Studio figures={figures} />
+      <Studio figures={figures} dates={dates} />
       <SmoothScroll />
       <SiteHeader />
       <main id="main">{children}</main>

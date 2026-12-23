@@ -6,6 +6,7 @@ import { Contact } from "@/components/sections/contact";
 import { Experience } from "@/components/sections/experience";
 import { Story } from "@/components/sections/story";
 import { Tools } from "@/components/sections/tools";
+import { FigureLabels } from "@/components/studio/figure-labels";
 import { profile } from "@/content/profile";
 import { siteUrl } from "@/lib/site-url";
 import { listPublished, ON_HOME } from "@/server/projects";
@@ -58,6 +59,7 @@ export default async function Home() {
         </section>
 
         <Story />
+        <FigureLabels />
         <Experience />
 
         {projects.length > 0 ? (

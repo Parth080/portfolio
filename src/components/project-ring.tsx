@@ -65,7 +65,7 @@ function lay(section: HTMLElement, signal: AbortSignal) {
     all(".carousel-tick"),
   ];
   let shown = true;
-  const show = (placed: Placed[]) => {
+  const show = ({ covers: placed }: { covers: Placed[] }) => {
     if (placed.length !== covers.length) return;
     const seen = placed.some(({ place }) => place);
     if (!seen && !shown) return;

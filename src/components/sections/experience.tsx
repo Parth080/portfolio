@@ -1,49 +1,64 @@
+import type { CSSProperties } from "react";
+import { Walk } from "@/components/walk";
 import { education, roles } from "@/content/profile";
 
-const rows = [
-  ...roles.map((role) => ({ ...role, say: role.company })),
-  {
-    company: education.school,
-    title: education.award,
-    when: education.when,
-    where: null,
-    did: null,
-    say: "IIIT Dharwad",
-  },
-];
+const places = [...roles, education];
 
+/**
+ * The robot walks through one frame of light per place, and every frame changes the text as it passes over it.
+ * The section is as tall as the walk is long, and the empty spans are where it stops. Without 3D, or where
+ * there is no room for it, this is a list.
+ */
 export function Experience() {
   return (
     <section
       id="experience"
       data-shot="work"
-      className="shell py-28 lg:py-40"
+      data-count={places.length}
+      className="career"
+      style={{ "--count": places.length } as CSSProperties}
       aria-labelledby="experience-title"
     >
-      <h2 id="experience-title" className="display text-display">
-        Where I did it
-      </h2>
-      <ol className="mt-10 lg:mt-16 lg:w-[62%] calm:lg:w-full">
-        {rows.map(({ company, title, when, where, did, say }) => (
-          <li
-            key={`${company} ${when}`}
-            data-say={say}
-            className="row grid gap-x-10 gap-y-2 py-8 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]"
-          >
-            <div>
-              <h3 className="display text-title">{company}</h3>
-              <p className="mt-1.5 text-lead">{title}</p>
-            </div>
-            <div className="max-w-[34rem]">
-              <p className="xl:pt-2.5">
-                {when}
-                {where && `, ${where}`}
+      {places.map(({ id }, i) => (
+        <span
+          key={id}
+          id={id}
+          className="career-stop"
+          style={{ "--i": i } as CSSProperties}
+        />
+      ))}
+      <div className="career-view shell">
+        <h2 id="experience-title" className="career-title display">
+          Where I built it
+        </h2>
+        <ol className="career-roles" data-text="">
+          {places.map(({ id, company, title, when, where, did }) => (
+            <li key={id} data-say={company} className="career-role">
+              <h3 className="career-company display">{company}</h3>
+              <p className="career-job">{title}</p>
+              <p className="text-muted">
+                {when}, {where}
               </p>
-              {did && <p className="mt-2 text-muted">{did}</p>}
-            </div>
-          </li>
-        ))}
-      </ol>
+              <dl className="career-did">
+                {did.map(({ what, how }) => (
+                  <div key={what}>
+                    <dt>{what}</dt>
+                    <dd>{how}</dd>
+                  </div>
+                ))}
+              </dl>
+            </li>
+          ))}
+        </ol>
+        <nav className="career-index" aria-label="Places">
+          {places.map(({ id, company, short }) => (
+            <a key={id} href={`#${id}`} data-along="">
+              <span>{short ?? company}</span>
+            </a>
+          ))}
+        </nav>
+      </div>
+      <Walk />
     </section>
   );
 }

@@ -7,10 +7,10 @@ export function Contact() {
   return (
     <section id="contact" data-shot="contact" className="contact shell">
       <div>
-        <h2 className="display text-display">Say hi</h2>
+        <h2 className="display text-display">Let’s talk.</h2>
         <p className="mt-5 max-w-[27rem] text-lead">
-          Hiring, or building something that speaks? Write to me and I’ll reply
-          by email. I’m in {profile.location}.
+          Hiring, or building something with models at its core? Write to me and
+          I’ll reply by email. I’m in {profile.location}.
         </p>
         <p className="mt-8 text-heading break-words">
           <a

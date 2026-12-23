@@ -15,7 +15,7 @@ export function ContactForm() {
   useEffect(() => {
     if (state.status === "error")
       form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
-    if (state.status === "sent") speech.sent();
+    if (state.status === "sent") speech.tell("sent");
   }, [state]);
 
   if (state.status === "sent") {
@@ -54,7 +54,8 @@ export function ContactForm() {
       action={action}
       onInput={(e) => {
         const { target } = e;
-        if (target instanceof HTMLTextAreaElement) speech.write(target.value);
+        if (target instanceof HTMLTextAreaElement)
+          speech.tell("write", target.value);
       }}
       noValidate
       className="panel grid gap-5"

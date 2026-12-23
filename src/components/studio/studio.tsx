@@ -24,7 +24,13 @@ const spare = () => {
  * People who asked for less motion or less data, devices that can't do 3D and phones held sideways get pictures
  * instead: see the `calm` variant in globals.css.
  */
-export function Studio({ figures }: { figures: string[] }) {
+export function Studio({
+  figures,
+  dates,
+}: {
+  figures: string[];
+  dates: string[];
+}) {
   const holder = useRef<HTMLDivElement>(null);
   const stage = useRef<Stage>(null);
   const path = usePathname();
@@ -49,7 +55,11 @@ export function Studio({ figures }: { figures: string[] }) {
         home.append(canvas);
         signal.addEventListener("abort", () => canvas.remove());
         const font = getComputedStyle(home).fontFamily;
-        const opened = await Stage.open(canvas, { figures, font }, signal);
+        const opened = await Stage.open(
+          canvas,
+          { figures, dates, font },
+          signal,
+        );
         signal.addEventListener("abort", () => opened.close());
         stage.current = opened;
         home.dataset.live = opened.backend;
@@ -79,7 +89,7 @@ export function Studio({ figures }: { figures: string[] }) {
       stage.current = null;
       delete home.dataset.live;
     };
-  }, [figures]);
+  }, [figures, dates]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the address is what tells us the page changed
   useEffect(() => {
