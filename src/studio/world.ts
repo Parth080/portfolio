@@ -33,7 +33,15 @@ import { Paper } from "./paper";
 import { type Asked, SILENCE } from "./pen";
 import { buildRobot, type Robot } from "./robot";
 import { createFloor, glow, glowAt, wall } from "./room";
-import { GATE, lens, MARKS, type Screen, type Shot, take } from "./shots";
+import {
+  GATE,
+  lens,
+  litAt,
+  MARKS,
+  type Screen,
+  type Shot,
+  take,
+} from "./shots";
 import { createSkins, LAMP, type Skins } from "./skins";
 import { type Drawn, fill, Strokes } from "./strokes";
 import { Crowd, Row } from "./voices";
@@ -216,11 +224,10 @@ export class World {
     camera.updateMatrixWorld();
     glowAt.value = 0;
     this.dim.value = shot.dim;
-    this.figures.all.forEach((figure, i) => {
-      const near = 1 - Math.abs(shot.mark - MARKS[i].mark);
-      const k = Math.min(1, Math.max(0, (near - 0.72) / 0.2));
-      figure.goal = k * k * (3 - 2 * k);
-    });
+    const [before, now] = [this.shot?.topic ?? 0, shot.topic].map((topic) =>
+      MARKS.findIndex((one) => one.topic === Math.floor(topic)),
+    );
+    this.figures.light(litAt(shot), before === now ? undefined : [before, now]);
     const aspect = page.w / page.h;
     const { edge, column } = page;
     this.figures.align({
@@ -245,8 +252,8 @@ export class World {
     let [power, x, y, z] = [0, 0, 0, 0];
     for (const figure of this.figures.all) {
       figure.step(dt);
-      if (figure.power <= power) continue;
-      power = figure.power;
+      if (figure.shine <= power) continue;
+      power = figure.shine;
       const { position, scale } = figure.group;
       [x, y, z] = [position.x, position.y + scale.x / 2, position.z + 0.6];
     }

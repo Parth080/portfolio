@@ -19,8 +19,10 @@ import {
   GATE,
   isShot,
   lens,
+  litAt,
   MARKS,
   type Screen,
+  STUDY,
   type Station,
   SWAY,
   seen,
@@ -148,19 +150,31 @@ describe("the story", () => {
 
   it("goes through everything I research, one topic at a time, each with its own figure", () => {
     expect(studies).toHaveLength(TOPICS);
-    const marks = MARKS.filter(({ shot }) => shot === "research");
     for (const screen of Object.values(screens))
       studies.forEach(({ asks }, i) => {
         const at = (k: number) => take("research", (i + k) / TOPICS, screen);
         for (const k of [0.2, 0.5, 0.8])
           expect(Math.floor(at(k).topic)).toBe(i);
-        expect(at(0.5).mark).toBeCloseTo(marks[i].mark, i ? 5 : 0);
         expect(asks.length).toBeGreaterThan(1);
         // What fits on its display.
         for (const { ask, says } of asks)
           for (const text of [ask, says])
             expect(text.length, text).toBeLessThanOrEqual(20);
       });
+  });
+
+  it("shows the number of the topic it is at, at every point of the research", () => {
+    const own = MARKS.findIndex(({ shot }) => shot === "research");
+    for (const screen of Object.values(screens)) {
+      const long = TOPICS * STUDY;
+      // It lights up while the scene comes in. From then on there is always one.
+      for (let at = 0.3; at <= long; at += 0.01) {
+        const shot = take("research", at / long, screen);
+        const lit = litAt(shot);
+        expect(lit[own + Math.floor(shot.topic)], `${at}`).toBe(1);
+        expect(lit.filter(Boolean), `${at}`).toHaveLength(1);
+      }
+    }
   });
 
   it("puts the robot together piece by piece, and has its figure lit at the end of each scene", () => {

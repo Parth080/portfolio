@@ -79,3 +79,66 @@ describe.each(Object.entries(screens))(
     });
   },
 );
+
+describe("figures that take turns in one place", () => {
+  /** How much of the fronts of all signs can be seen, and which way they are turned. */
+  const shown = (figures: Figures) =>
+    figures.all.map((figure) => {
+      const { signs } = figure as unknown as {
+        signs: { on: { value: number }; mesh: { rotation: { x: number } } }[];
+      };
+      return signs.map(({ on, mesh }) => ({
+        seen: on.value * Math.cos(mesh.rotation.x),
+        turned: mesh.rotation.x,
+      }));
+    });
+  const run = (figures: Figures, seconds: number, each = () => {}) => {
+    for (let t = 0; t < seconds; t += 1 / 60) {
+      for (const one of figures.all) one.step(1 / 60);
+      each();
+    }
+  };
+  const texts = ["89%", "<1%", "48%"];
+
+  it("turn over into each other, so the place is never empty", () => {
+    for (const [from, to] of [
+      [0, 1],
+      [1, 0],
+    ]) {
+      const figures = new Figures(texts);
+      const lit = (at: number) => texts.map((_, i) => Number(i === at));
+      figures.light(lit(from));
+      run(figures, 1);
+      expect(figures.all.map(({ power }) => power)).toEqual(lit(from));
+      figures.light(lit(to), [from, to]);
+      run(figures, 0.8, () => {
+        figures.light(lit(to));
+        const all = shown(figures).flat();
+        expect(Math.max(...all.map(({ seen }) => seen))).toBeGreaterThan(0.45);
+        // The light it throws on the floor doesn't flicker meanwhile.
+        expect(Math.max(...figures.all.map(({ shine }) => shine))).toBe(1);
+      });
+      expect(figures.all.map(({ power }) => power)).toEqual(lit(to));
+      for (const { turned } of shown(figures)[to])
+        expect(turned).toBeCloseTo(0);
+    }
+  });
+
+  it("keep up when the page rushes past several of them", () => {
+    const figures = new Figures(texts);
+    figures.light([1, 0, 0]);
+    run(figures, 1);
+    figures.light([0, 1, 0], [0, 1]);
+    run(figures, 0.1);
+    figures.light([0, 0, 1], [1, 2]);
+    run(figures, 0.8, () => figures.light([0, 0, 1]));
+    expect(figures.all.map(({ power }) => power)).toEqual([0, 0, 1]);
+  });
+
+  it("just light up where nothing has been there before", () => {
+    const figures = new Figures(texts);
+    figures.light([0, 0, 1], [0, 2]);
+    run(figures, 1);
+    expect(figures.all.map(({ power }) => power)).toEqual([0, 0, 1]);
+  });
+});

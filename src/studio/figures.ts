@@ -43,15 +43,27 @@ const CAP = 729;
 /** How thick the signs are, compared to their height. */
 const DEPTH = 0.2;
 const isGlyph = (c: string): c is Glyph => c in digits;
+/**
+ * Where one figure takes the place of another, the signs turn over one after the other, like those of a departure
+ * board. How many seconds one needs to turn away and the next to turn up, and how much later each one starts.
+ */
+const AWAY = 0.15;
+const UP = 0.3;
+const LATE = 0.045;
+const clamp = (v: number, least = 0, most = 1) =>
+  Math.min(most, Math.max(least, v));
 
+type Sign = { on: { value: number }; mesh: Mesh };
 /** One figure as a row of solid signs that light up one after the other. */
 class Figure {
   readonly group = new Group();
   readonly wide: number;
-  private signs: { on: { value: number }; mesh: Mesh }[];
+  private signs: Sign[];
   /** 0 is off, 1 fully lit. `goal` follows the page, `lit` follows the clock. */
   goal = 0;
   private lit = 0;
+  /** While it turns over: for how long it has, whether it is on its way out, and 1 where the page moves up. */
+  private turn: { t: number; leaves: boolean; way: number } | null = null;
 
   constructor(text: string, solids: Map<string, BufferGeometry>) {
     let x = 0;
@@ -76,27 +88,71 @@ class Figure {
     this.group.visible = false;
   }
 
+  /** Turns up in the place of another figure, or makes way for one. */
+  flip(way: number, leaves: boolean) {
+    this.turn = { t: 0, leaves, way };
+    this.lit = leaves ? 0 : 1;
+  }
+
   step(dt: number) {
+    const { turn } = this;
+    if (turn) {
+      turn.t += dt;
+      this.signs.forEach((sign, i) => {
+        const begun = turn.t - i * LATE;
+        const k = clamp(turn.leaves ? begun / AWAY : (begun - AWAY) / UP);
+        const over = turn.leaves ? -k * k : (1 - k) ** 3;
+        // Edge on nobody sees that it is another one.
+        const on = turn.leaves ? k < 1 : k > 0;
+        this.set(sign, Number(on), (turn.way * over * Math.PI) / 2);
+      });
+      this.group.visible = true;
+      if (turn.t > AWAY + UP + LATE * this.signs.length) this.turn = null;
+      return;
+    }
     const way = this.goal > this.lit ? dt / 0.9 : dt / 0.35;
-    this.lit += Math.max(-way, Math.min(way, this.goal - this.lit));
+    this.lit += clamp(this.goal - this.lit, -way, way);
     this.group.visible = this.lit > 0.001;
-    this.signs.forEach(({ on }, i) => {
+    this.signs.forEach((sign, i) => {
       const late = (i / this.signs.length) * 0.45;
-      const k = Math.min(1, Math.max(0, (this.lit - late) / 0.55));
+      const k = clamp((this.lit - late) / 0.55);
       // Tubes catch in two goes.
       const flash = k < 0.3 ? k * 1.6 : k < 0.42 ? 0.16 : (k - 0.42) / 0.58;
-      on.value = Math.min(1, flash);
+      this.set(sign, Math.min(1, flash));
     });
   }
+  private set({ on, mesh }: Sign, lit: number, angle = 0) {
+    on.value = lit;
+    // Even in the dark it would cover what is behind it.
+    mesh.visible = lit > 0;
+    tip(mesh, angle);
+  }
+  /** How much of it can be read, from 0 to 1. */
   get power() {
+    const { turn } = this;
+    if (turn?.leaves) return 1 - clamp(turn.t / AWAY);
+    if (turn) return clamp((turn.t - AWAY) / UP);
     return (
       this.signs.reduce((sum, { on }) => sum + on.value, 0) / this.signs.length
     );
+  }
+  /** How much light it gives. That stays the same while one takes over from another. */
+  get shine() {
+    return this.turn ? 1 : this.power;
   }
   dispose() {
     for (const { mesh } of this.signs)
       (mesh.material as MeshBasicNodeMaterial).dispose();
   }
+}
+
+/** Turns a sign around the level line through its middle. */
+function tip({ position, rotation }: Mesh, angle: number) {
+  const [s, c] = [Math.sin(angle), Math.cos(angle)];
+  const [y, z] = [0.5, DEPTH / 2];
+  rotation.x = angle;
+  position.y = y - y * c + z * s;
+  position.z = z - y * s - z * c;
 }
 
 /** The front is the light, the sides only catch some of it. */
@@ -131,6 +187,19 @@ export class Figures {
     }
     this.all = texts.map((text) => new Figure(text, this.solids));
     for (const { group } of this.all) this.group.add(group);
+  }
+
+  /** How brightly each is to be lit. `takeover` has two of them where one takes the place of the other. */
+  light(goals: number[], takeover?: readonly [from: number, to: number]) {
+    this.all.forEach((figure, i) => {
+      figure.goal = goals[i];
+    });
+    const [from, to] = takeover?.map((i) => this.all[i]) ?? [];
+    // One that hasn't been seen has nothing to hand over.
+    if (!takeover || !from || !to || from.shine < 0.5) return;
+    const way = Math.sign(takeover[1] - takeover[0]);
+    from.flip(way, true);
+    to.flip(way, false);
   }
 
   /**

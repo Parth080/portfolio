@@ -106,9 +106,9 @@ export const TOPICS = 5;
 export const STUDY = 0.5;
 /** Which giant figure is lit in the scenes from the research on, see MARKS. Most of the page has none. */
 const RESEARCH = 4;
-const RUN = RESEARCH + TOPICS;
-const NONE = RUN + 1;
-const LOST = NONE + 1;
+const RUN = 5;
+const NONE = 6;
+const LOST = 7;
 
 /** `fit` is for upright screens: the highest and the lowest thing to show under the figure, and how much from left to right, in metres. */
 type Take = {
@@ -342,6 +342,8 @@ export const hanging = (text: number) =>
 export const MARKS: {
   mark: number;
   shot: ShotName;
+  /** Topics take turns in the same place. */
+  topic?: number;
   wide: Stand;
   tall: Stand;
 }[] = [
@@ -364,7 +366,8 @@ export const MARKS: {
     tall: hung,
   },
   ...Array.from({ length: TOPICS }, (_, topic) => ({
-    mark: RESEARCH + topic,
+    mark: RESEARCH,
+    topic,
     shot: "research" as const,
     // Up to the ring of lights: see World.size.
     wide: { wide: 0.42, high: 0.3, far: 4 },
@@ -513,7 +516,9 @@ function onward(
   stops: readonly number[],
 ) {
   if (name === "work") return { ...shot, ...walkAt(k, stops) };
-  if (name === "research") return { ...shot, ...topicAt(k, shot.mark) };
+  // Never quite at the end, where another topic would begin.
+  if (name === "research")
+    return { ...shot, topic: Math.min(TOPICS - 0.001, k * TOPICS) };
   if (name !== "projects") return shot;
   // The camera lingers at each cover and moves on in between.
   const along = k * (stops.length - 1);
@@ -521,15 +526,13 @@ function onward(
   return { ...shot, cover: i + drift(along - i, 0.22) };
 }
 
-/** One topic after the other. The figure of each goes out just before the next one lights up. */
-function topicAt(k: number, mark: number) {
-  // Never quite at the end, where another one would begin.
-  const topic = Math.min(TOPICS - 0.001, k * TOPICS);
-  const i = Math.floor(topic);
-  const change = 0.1;
-  const come = i > 0 ? 1 - ease(clamp((topic - i) / change)) : 0;
-  const go = i < TOPICS - 1 ? 1 - ease(clamp((i + 1 - topic) / change)) : 0;
-  return { topic, mark: mark + i + (go - come) / 2 };
+/** How brightly the giant figures are to be lit, from 0 to 1. Of those that take turns, one always is. */
+export function litAt({ mark, topic }: Shot) {
+  return MARKS.map((one) => {
+    if (one.topic !== undefined && one.topic !== Math.floor(topic)) return 0;
+    const k = clamp((0.28 - Math.abs(mark - one.mark)) / 0.2);
+    return k * k * (3 - 2 * k);
+  });
 }
 
 /** What scrolling does on the walk, in screens: how much of it each thing gets, and the way from stop to stop. */
