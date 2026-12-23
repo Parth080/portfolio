@@ -82,14 +82,17 @@ test("the robot starts, and every scene has its say", async ({ page }) => {
     await expect(scene.locator(".scene-text")).toHaveCSS("opacity", "1");
     // The figure stands in the room, not on the page. Its label is on the page, right above it.
     await expect(scene.locator(".scene-figure")).toBeHidden();
-    await expect(scene.locator(".scene-label")).toHaveCSS("opacity", "1");
-    const [text, label] = [
-      await scene.locator(".scene-text").boundingBox(),
-      await scene.locator(".scene-label").boundingBox(),
-    ];
-    if (!text || !label) throw new Error("The scene isn't on screen");
-    expect(label.y).toBeGreaterThanOrEqual(text.y + text.height - 1);
-    expect(label.y + label.height).toBeLessThan(900);
+    const label = scene.locator(".scene-label");
+    await expect(label).toBeVisible();
+    await expect(label).toHaveCSS("opacity", "1");
+    const between = async () => {
+      const text = await scene.locator(".scene-text").boundingBox();
+      const box = await label.boundingBox();
+      if (!text || !box) throw new Error("The scene isn't on screen");
+      return box.y - text.y - text.height;
+    };
+    await expect.poll(between).toBeGreaterThan(-1);
+    await expect(label).toBeInViewport({ ratio: 1 });
   }
   for (const name of ["Where I built it", "What I build with", "Let’s talk."]) {
     await toMiddle(page.getByRole("heading", { name }));
@@ -153,7 +156,8 @@ test("the walk shows one job at a time, and its links lead to each", async ({
   const open = () =>
     roles.evaluateAll((all) =>
       all.map((role) => {
-        const [, right, , left] = getComputedStyle(role)
+        // Short forms leave out values that repeat, just like those of a margin.
+        const [, right = 0, , left = right] = getComputedStyle(role)
           .clipPath.replace(/^inset\(|\)$/g, "")
           .split(" ")
           .map((v) => Number.parseFloat(v) || 0);
