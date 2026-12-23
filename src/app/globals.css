@@ -54,6 +54,7 @@
   --color-line: #272e3b;
   --color-field: #6b7689;
   --color-ink: #f5f6f8;
+  --color-soft: #d5dae1;
   --color-muted: #aeb6c3;
   --color-dark: #07090d;
   --color-lamp: #ffe3c6;
@@ -939,6 +940,9 @@
   & dt {
     font-weight: 580;
   }
+  & dd {
+    color: var(--color-soft);
+  }
   @media (max-width: 47.99rem) {
     & > div {
       display: block;
@@ -971,43 +975,13 @@
       margin-top: 0.8em;
     }
   }
-  /* What the light around the robot draws right now stands out, and a light runs down next to it: see Walk. */
+  /* All of it reads equally well all the time: which one the robot is at is on its display, not in the text. */
   @variant walk {
-    position: relative;
-    clip-path: inset(0 -1rem 0 -2rem);
-    & > div {
-      transition: color 320ms;
-    }
-    &:has(> [data-said]) > div:not([data-said]) {
-      color: var(--color-muted);
-    }
-    &::before {
-      content: "";
-      position: absolute;
-      top: 0;
-      left: -1.25rem;
-      width: 3px;
-      height: 100%;
-      border-radius: 3px;
-      background: linear-gradient(
-        to top,
-        var(--color-lamp),
-        rgb(255 227 198 / 0.2) 4rem
-      );
-      translate: 0 calc(var(--read, 0px) - 100%);
-      @media (max-width: 59.99rem) {
-        left: -0.75rem;
-      }
-    }
     /* Phones: only the names of all of it, and one text at a time. The rest of the screen is for the robot. */
     @media (max-width: 47.99rem) and (max-aspect-ratio: 9 / 10) {
       display: flex;
       flex-wrap: wrap;
       gap: 0;
-      clip-path: none;
-      &::before {
-        display: none;
-      }
       /* Fills a row below the names. All of the texts lie on top of each other in it, so it is as tall as the longest. */
       &::after {
         content: "";
@@ -1026,13 +1000,11 @@
         &::after {
           content: "";
           position: absolute;
-          inset: auto 0 0.05em;
-          height: 3px;
-          border-radius: 3px;
-          background: var(--color-lamp);
-          box-shadow: 0 0 0.75rem 1px rgb(255 214 170 / 0.75);
+          inset: auto 0 0.15em;
+          height: 2px;
+          background: currentColor;
           opacity: 0;
-          transform-origin: 0 50%;
+          transition: opacity 260ms;
         }
       }
       & dd {
@@ -1043,9 +1015,6 @@
         opacity: 0;
         pointer-events: none;
         transition: opacity 200ms;
-      }
-      & > [data-told] > dt::after {
-        scale: var(--along, 0) 1;
       }
       & > [data-said],
       &:not(:has(> [data-said])) > [data-told] {
