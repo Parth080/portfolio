@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { STILL } from "@/studio/shots";
-import type { Stage } from "@/studio/stage";
+import type { Options, Stage } from "@/studio/stage";
 
 // The check lets the server build leave the graphics code out.
 const load = () =>
@@ -24,13 +24,7 @@ const spare = () => {
  * People who asked for less motion or less data, devices that can't do 3D and phones held sideways get pictures
  * instead: see the `calm` variant in globals.css.
  */
-export function Studio({
-  figures,
-  dates,
-}: {
-  figures: string[];
-  dates: string[];
-}) {
+export function Studio({ figures, dates, topics }: Omit<Options, "font">) {
   const holder = useRef<HTMLDivElement>(null);
   const stage = useRef<Stage>(null);
   const path = usePathname();
@@ -57,7 +51,7 @@ export function Studio({
         const font = getComputedStyle(home).fontFamily;
         const opened = await Stage.open(
           canvas,
-          { figures, dates, font },
+          { figures, dates, topics, font },
           signal,
         );
         signal.addEventListener("abort", () => opened.close());
@@ -89,7 +83,7 @@ export function Studio({
       stage.current = null;
       delete home.dataset.live;
     };
-  }, [figures, dates]);
+  }, [figures, dates, topics]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the address is what tells us the page changed
   useEffect(() => {

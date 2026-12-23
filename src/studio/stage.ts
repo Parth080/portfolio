@@ -1,6 +1,7 @@
 import { found } from "./document";
-import { isForm } from "./forms";
+import { type FormName, isForm } from "./forms";
 import { Pace } from "./pace";
+import { SILENCE } from "./pen";
 import {
   blend,
   ease,
@@ -31,14 +32,28 @@ const scripts: Partial<Record<ShotName, keyof typeof LOOK>> = {
 const LOOK = { hello: 0.1, read: 1.1, sync: 0.2 };
 const PAUSE = { hello: 0.85, read: 1.9, sync: 0.9 };
 /** How long it thinks about a question, and how long its answer stands. */
-const THINK = 1.5;
-const ANSWER = 2.6;
+const THINK = 1.15;
+const ANSWER = 2.7;
+/** Seconds in which the answer appears around it, and goes away again. */
+const APPEAR = 0.35;
 /** The most pixels worth drawing: beyond this it looks the same and only gets slower. */
 const PIXELS = 3_200_000;
 /** Pixels per point at most, for every step of the pace. From the third one on there is no glow either. */
 const SHARP = [2, 1.4, 1, 0.75];
 /** How long the robot takes to wake up. */
 const WAKE = 1.7;
+
+/** What the scene about research shows for one of its topics. */
+export type Topic = {
+  form: FormName;
+  asks: readonly {
+    ask: string;
+    says: string;
+    /** There is no answer, and that is what it says: with a shrug, or shaking its head. */
+    pass?: "shrug" | "shake";
+  }[];
+};
+export type Options = Words & { topics: readonly Topic[] };
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
@@ -67,12 +82,12 @@ function screenOf(w: number, h: number): Screen {
     texts: Object.fromEntries(
       inPage("[data-shot] [data-text]").map((text) => {
         const section = text.closest<HTMLElement>("[data-shot]");
-        const label = section?.querySelector<HTMLElement>("[data-label]");
+        const labels = section?.querySelectorAll<HTMLElement>("[data-label]");
         const end =
           text.offsetTop +
           text.offsetHeight +
           Math.min(28, h * 0.03) +
-          (label?.offsetHeight ?? 0);
+          Math.max(0, ...[...(labels ?? [])].map((e) => e.offsetHeight));
         return [section?.dataset.shot, 1 - (end / h) * 2];
       }),
     ),
@@ -145,7 +160,8 @@ export class Stage {
   /** Seconds since the 3D scene appeared, and since the current line came up. */
   private up = 0;
   private spoken = 0;
-  private question = { index: 0, t: 0 };
+  /** The topic it is asked about, which of the questions it is, and seconds since then. */
+  private question = { topic: 0, index: 0, t: 0 };
   private place: ShotName | null = null;
   private typed = "";
   /** What it reads out from the page: the element, and seconds until the next one. */
@@ -160,11 +176,14 @@ export class Stage {
   /** The one of them someone points at. Scrolling on to the next one ends that. */
   private pointed: { at: HTMLElement; told: number } | null = null;
 
-  private constructor(private world: World) {}
+  private constructor(
+    private world: World,
+    private topics: readonly Topic[],
+  ) {}
 
   static async open(
     canvas: HTMLCanvasElement,
-    options: Words,
+    options: Options,
     signal: AbortSignal,
   ) {
     await document.fonts.load(`600 66px ${options.font}`);
@@ -173,7 +192,7 @@ export class Stage {
     const world = await World.open(canvas, small, options);
     try {
       signal.throwIfAborted();
-      const stage = new Stage(world);
+      const stage = new Stage(world, options.topics);
       stage.measure();
       stage.cut();
       await world.prepare();
@@ -420,7 +439,6 @@ export class Stage {
     const { act } = this.world;
     this.place = name;
     this.item = { at: null, next: 0.5 };
-    this.question = { index: 0, t: 0 };
     const script = scripts[name];
     if (script && speech.now.script !== script) speech.next(script);
     this.greet = name === "run" ? 0.9 : 0;
@@ -435,19 +453,20 @@ export class Stage {
     const { screen, track } = robot.face;
     act.says = REST;
     act.unsure = 0;
+    act.denies = 0;
     world.sound = 0;
     this.spoken += dt;
     const script = scripts[name];
     if (script && this.up > WAKE * 0.7) this.say(script);
     track.step(this.spoken - LOOK.sync, this.shot.track * act.awake);
-    if (name === "doubt") this.ask(dt);
+    this.ask(dt);
     if (name === "run" && this.greet > 0 && this.shot.legs > 0.99) {
       this.greet -= dt;
       if (this.greet <= 0) act.wave(2.4);
     }
     if (name === "work" || name === "tools") this.browse(name, dt);
     if (name === "work") {
-      const { loud } = world.work;
+      const { loud } = world.strokes;
       act.says = { open: loud * 0.9, wide: 0.95 - loud * 0.3, loud };
     }
     screen.show(this.caption(name));
@@ -465,19 +484,37 @@ export class Stage {
       speech.next(script);
   }
 
-  /** Thinks about a question, then answers, or says that it can't. */
+  /** Thinks about a question of the topic the page is at, then answers it, or says that there is no answer. */
   private ask(dt: number) {
-    const { world, question } = this;
-    if (this.shot.doubt < 0.9) return;
+    const { world, question, shot } = this;
+    const topic = Math.floor(shot.topic);
+    const asks = this.topics[topic]?.asks;
+    if (!asks || shot.study < 0.4) {
+      question.t = 0;
+      world.asked = SILENCE;
+      return;
+    }
+    const before = question.t;
     question.t += dt;
-    if (question.t > THINK + ANSWER) {
-      question.index = (question.index + 1) % speech.lines.ask.length;
+    const over = question.t > THINK + ANSWER;
+    if (topic !== question.topic) this.question = { topic, index: 0, t: 0 };
+    else if (over) {
+      question.index = (question.index + 1) % asks.length;
       question.t = 0;
     }
-    const knows = Boolean(speech.lines.ask[question.index].said);
-    const answered = question.t > THINK;
-    world.sure = answered && knows ? 1 : 0;
-    world.act.unsure = answered && !knows ? 1 : 0;
+    const { index, t } = this.question;
+    const { pass } = asks[index];
+    const [begun, left] = [t - THINK, THINK + ANSWER - t];
+    world.asked = {
+      t,
+      given: ease(clamp(Math.min(begun, left) / APPEAR)),
+      pass: Boolean(pass),
+      turn: index,
+    };
+    if (begun < 0) return;
+    if (pass === "shrug") world.act.unsure = 1;
+    if (pass === "shake") world.act.denies = clamp((1.5 - begun) * 2);
+    if (!pass && before < THINK) world.act.agree();
   }
 
   /** Goes through whatever the page has to read out: the job it stands at, what the pointer is on, or one by one. */
@@ -518,9 +555,14 @@ export class Stage {
         : (this.pointed?.at ?? this.things[now]);
     return at ?? null;
   }
-  /** What the strokes of light draw. On the way they are a tunnel. */
+  /** What the strokes of light draw. On the way from job to job they are a tunnel. */
   private draw() {
     const { world, shot } = this;
+    if (shot.study > shot.gates) {
+      const topic = this.topics[Math.floor(shot.topic)];
+      if (topic) world.drawn = topic.form;
+      return;
+    }
     if (shot.gates < 0.002) return;
     const form = this.doing()?.dataset.form;
     world.drawn = isForm(form) ? form : "tunnel";
@@ -533,10 +575,10 @@ export class Stage {
     if (name === "work" || name === "tools") return item.at?.dataset.say ?? "";
     if (name === "page")
       return found.findLast(({ at }) => at < shot.scan)?.say ?? "";
-    if (name === "doubt") {
-      if (shot.doubt < 0.9) return "";
-      const { written, said } = speech.lines.ask[question.index];
-      return question.t < THINK ? written : said || "I don’t know";
+    if (name === "research") {
+      const asked = this.topics[question.topic]?.asks[question.index];
+      if (!asked || !question.t) return "";
+      return question.t < THINK ? asked.ask : asked.says;
     }
     if (name === "run")
       return shot.crowd > 0.02
@@ -580,7 +622,7 @@ export class Stage {
       act.look = { x: 0, y: -0.42 };
     else if (name === "page" && shot.paper > 0.5 && shot.scan < 0.995)
       act.look = this.world.toward(paper.spot);
-    else if (name === "doubt" && act.unsure) act.look = { x: 0.1, y: 0.1 };
+    else if (act.unsure || act.denies) act.look = { x: 0.1, y: 0.1 };
     else if (fresh) act.look = toward(pointer.x, pointer.y);
     else if (name === "work" && between > 0.06) act.look = { x: 0, y: 0 };
     else if (at && (name === "work" || name === "tools")) act.look = box(at);

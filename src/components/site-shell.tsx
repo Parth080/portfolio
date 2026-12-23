@@ -1,11 +1,16 @@
 import type { ReactNode } from "react";
-import { roles, story } from "@/content/profile";
+import { roles, story, studies } from "@/content/profile";
 import { SiteHeader } from "./site-header";
 import { SmoothScroll } from "./smooth-scroll";
 import { Studio } from "./studio/studio";
 
-/** The giant figures: one for each scene of the story, and one for pages that don't exist. See MARKS in src/studio/shots.ts. */
-const figures = [...story.map(({ figure }) => figure), "404"];
+/** The giant figures: all those of the story, and one for pages that don't exist. See MARKS in src/studio/shots.ts. */
+const figures = [
+  ...story.flatMap(({ told }) => told.map(({ figure }) => figure)),
+  "404",
+];
+/** What the scene about my research shows for each topic. */
+const topics = studies.map(({ form, asks }) => ({ form, asks }));
 /** What stands over the frames of light: when each place began. */
 const dates = roles.map(({ since }) => since);
 
@@ -19,7 +24,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
       >
         Skip to content
       </a>
-      <Studio figures={figures} dates={dates} />
+      <Studio figures={figures} dates={dates} topics={topics} />
       <SmoothScroll />
       <SiteHeader />
       <main id="main">{children}</main>

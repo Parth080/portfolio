@@ -2,13 +2,14 @@ import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   fields,
-  findings,
   profile,
   roles,
   skills,
   story,
+  studies,
 } from "@/content/profile";
 import { placeholders } from "@/db/placeholders";
+import digits from "./digits.json";
 import { boxes, found, line, PRINT, reached } from "./document";
 import lines from "./lines.json";
 import { Pace } from "./pace";
@@ -26,6 +27,7 @@ import {
   shotAt,
   stationAt,
   TELL,
+  TOPICS,
   take,
   WAY,
   walkOf,
@@ -38,7 +40,14 @@ const desk: Screen = {
   edge: -0.89,
   column: -0.11,
   jobs: -0.01,
-  texts: { voice: -0.4, lips: 0, page: -0.1, doubt: -0.3, run: 0, lost: 0.2 },
+  texts: {
+    voice: -0.4,
+    lips: 0,
+    page: -0.1,
+    research: -0.1,
+    run: 0,
+    lost: 0.2,
+  },
   robot: { high: 5.4, side: 0.44, up: 0 },
   over: 0.4,
   ring: true,
@@ -54,7 +63,7 @@ const phone: Screen = {
     voice: -0.1,
     lips: 0.2,
     page: 0.2,
-    doubt: 0.2,
+    research: 0.1,
     run: 0.2,
     work: -0.2,
   },
@@ -119,17 +128,39 @@ describe("the pace", () => {
 });
 
 describe("the story", () => {
-  it("has a shot, a figure and a picture for every scene, in the same order", () => {
+  it("has a shot, a picture and all its figures for every scene, in the same order", () => {
     // Figures are matched by their place in the list; the last one is for pages that don't exist.
     expect(MARKS.map((m) => m.shot)).toEqual([
-      ...story.map((s) => s.shot),
+      ...story.flatMap(({ shot, told }) => told.map(() => shot)),
       "lost",
     ]);
-    for (const { shot, figure } of story) {
+    for (const { shot, told } of story) {
       expect(isShot(shot)).toBe(true);
-      expect(figure).toMatch(/\d/);
       expect(existsSync(`public/studio/${shot}.webp`), shot).toBe(true);
+      for (const { figure } of told) {
+        expect(figure).toMatch(/\d/);
+        // Anything that isn't in the list of outlines would be missing from the giant figure.
+        for (const sign of figure.replaceAll(" ", ""))
+          expect(digits, figure).toHaveProperty([sign]);
+      }
     }
+  });
+
+  it("goes through everything I research, one topic at a time, each with its own figure", () => {
+    expect(studies).toHaveLength(TOPICS);
+    const marks = MARKS.filter(({ shot }) => shot === "research");
+    for (const screen of Object.values(screens))
+      studies.forEach(({ asks }, i) => {
+        const at = (k: number) => take("research", (i + k) / TOPICS, screen);
+        for (const k of [0.2, 0.5, 0.8])
+          expect(Math.floor(at(k).topic)).toBe(i);
+        expect(at(0.5).mark).toBeCloseTo(marks[i].mark, i ? 5 : 0);
+        expect(asks.length).toBeGreaterThan(1);
+        // What fits on its display.
+        for (const { ask, says } of asks)
+          for (const text of [ask, says])
+            expect(text.length, text).toBeLessThanOrEqual(20);
+      });
   });
 
   it("puts the robot together piece by piece, and has its figure lit at the end of each scene", () => {
@@ -141,7 +172,7 @@ describe("the story", () => {
       let before: string[] = [];
       for (const { shot } of story) {
         const end = take(shot, 1, screen);
-        expect(end.mark).toBe(MARKS.find((m) => m.shot === shot)?.mark);
+        expect(end.mark).toBe(MARKS.findLast((m) => m.shot === shot)?.mark);
         expect(on(end)).toEqual(expect.arrayContaining(before));
         before = on(end);
       }
@@ -151,7 +182,7 @@ describe("the story", () => {
 
   it("is in English only", () => {
     const words = JSON.stringify([
-      ...[lines, profile, story, fields, findings],
+      ...[lines, profile, story, fields],
       ...[roles, skills, placeholders],
     ]);
     // Latin letters, digits and punctuation.
@@ -235,16 +266,18 @@ describe("the camera", () => {
     { name: "hello", from: 0, to: 0 },
     { name: "voice", from: 900, to: 2070 },
     { name: "lips", from: 2970, to: 4140 },
-    { name: "work", from: 5040, to: 8640, stops: [5, 5, 2, 2, 3] },
-    { name: "projects", from: 9540, to: 13440, stops: [1, 1, 1, 1, 1, 1] },
-    { name: "tools", from: 14340, to: 14340 },
-    { name: "contact", from: 15240, to: 15240 },
+    { name: "research", from: 5040, to: 7290 },
+    { name: "work", from: 8190, to: 11790, stops: [5, 5, 2, 2, 3] },
+    { name: "projects", from: 12690, to: 16590, stops: [1, 1, 1, 1, 1, 1] },
+    { name: "tools", from: 17490, to: 17490 },
+    { name: "contact", from: 18390, to: 18390 },
   ];
+  const end = 18390;
 
   it("never jumps while the page scrolls", () => {
     for (const [name, screen] of Object.entries(screens)) {
       let last = shotAt(0, stations, screen);
-      for (let y = 4; y <= 15240; y += 4) {
+      for (let y = 4; y <= end; y += 4) {
         const now = shotAt(y, stations, screen);
         const [a, b] = [lens(last).eye, lens(now).eye];
         const at = `${name} at ${y}`;
@@ -259,7 +292,7 @@ describe("the camera", () => {
 
   it("stays above the floor", () => {
     for (const screen of Object.values(screens))
-      for (let y = 0; y <= 15240; y += 50)
+      for (let y = 0; y <= end; y += 50)
         for (const lean of [-0.03, 0, 0.03])
           expect(
             lens(shotAt(y, stations, screen), { x: 0, y: lean }).eye[1],

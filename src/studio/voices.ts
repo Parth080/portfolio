@@ -34,23 +34,15 @@ const APART = 0.17;
 const BACK = 6.4;
 /** Metres per second. Much slower than sound, so that it can be seen. */
 const SPEED = 7;
-/** Where the row shows what it thinks of an answer: to the left of the robot. */
-const PEAK = -2.35;
 const HISTORY = 240;
 const RATE = 60;
 
-/**
- * A row of lights along the back of the room. While the robot speaks, its voice runs outwards along it. When it is
- * asked something, the lights are the answers it considers: one of them stands out, or none does.
- */
+/** A row of lights along the back of the room. While the robot speaks, its voice runs outwards along it. */
 export class Row {
   readonly mesh: InstancedMesh;
   /** How loud it has been, the latest first, `RATE` times a second. */
   private heard = new Float32Array(HISTORY);
   private rest = 0;
-  private time = 0;
-  /** 1 when one answer stands out, 0 when none does. */
-  private sure = 0;
   private geometry = post(0.052);
   private material = new MeshBasicNodeMaterial({ transparent: true });
   private high = uniformArray(new Array<number>(COUNT).fill(0), "float");
@@ -62,9 +54,7 @@ export class Row {
     const level = this.high.element(instanceIndex) as unknown as ReturnType<
       typeof float
     >;
-    const { mesh } = {
-      mesh: new InstancedMesh(this.geometry, this.material, COUNT),
-    };
+    const mesh = new InstancedMesh(this.geometry, this.material, COUNT);
     const at = new Matrix4();
     for (let i = 0; i < COUNT; i++)
       mesh.setMatrixAt(i, at.makeTranslation(this.x(i), 0, -BACK));
@@ -101,47 +91,22 @@ export class Row {
     this.from.value = (side - shot.side) * tan * aspect * (back + BACK);
   }
 
-  /** `loud` is its voice right now, `sound` and `doubt` say which of the two the row shows, 0 to 1. */
-  step(
-    dt: number,
-    loud: number,
-    { sound, doubt }: { sound: number; doubt: number },
-    sure: number,
-  ) {
-    const shown = Math.min(1, sound + doubt);
+  /** `loud` is its voice right now, and `shown` how much of the row there is to see, both 0 to 1. */
+  step(dt: number, loud: number, shown: number) {
     this.mesh.visible = shown > 0.002;
     this.lit.value = shown;
-    this.time += dt;
     this.rest += dt * RATE;
     for (; this.rest >= 1; this.rest--) {
       this.heard.copyWithin(1, 0);
       this.heard[0] = loud;
     }
     if (!this.mesh.visible) return;
-    this.sure += (sure - this.sure) * (1 - Math.exp(-dt * 5));
     const { array } = this.high as unknown as { array: number[] };
-    const total = sound + doubt || 1;
     for (let i = 0; i < COUNT; i++) {
-      const x = this.x(i);
-      const late = Math.round((Math.abs(x) / SPEED) * RATE);
-      const voice =
-        (this.heard[Math.min(HISTORY - 1, late)] *
-          2.5 *
-          Math.exp(-Math.abs(x) / 9)) /
-        1;
-      array[i] = (voice * sound + this.guess(i, x) * doubt) / total;
+      const far = Math.abs(this.x(i));
+      const late = Math.min(HISTORY - 1, Math.round((far / SPEED) * RATE));
+      array[i] = this.heard[late] * 2.5 * Math.exp(-far / 9);
     }
-  }
-
-  /** How likely it finds one of the answers. */
-  private guess(i: number, x: number) {
-    const own = (i * 0.618034) % 1;
-    const drift =
-      0.5 + 0.5 * Math.sin(this.time * (0.5 + own * 1.3) + own * 40);
-    const near = Math.exp(-(((x - PEAK) / 4.2) ** 2));
-    const flat = near * (0.1 + 0.62 * drift * drift);
-    const one = Math.abs(x - PEAK) < APART / 2 ? 2.5 : near * 0.07 * drift;
-    return flat + (one - flat) * this.sure;
   }
 
   dispose() {

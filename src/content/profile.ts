@@ -1,4 +1,7 @@
 import type { FormName } from "@/studio/forms";
+import type { ShotName } from "@/studio/shots";
+import type { Topic } from "@/studio/stage";
+
 /** Everything on the page that is about me. Projects live in the database instead. */
 
 export const profile = {
@@ -15,67 +18,140 @@ export const profile = {
     "Parth Abhang, AI engineer in Bangalore. LLM post-training and evaluation, text-to-speech, lip-sync, document AI, agents and GPU inference, in production.",
 } as const;
 
+/** What came of something: a few sentences, and the `figure` that stands on the floor under its `label`. */
+type Result = { did: string; figure: string; label: string };
+/** One of the things I research. `form` is what the ring of lights around the robot shows, `asks` what is on its display. */
+type Study = Result & Topic & { topic: string };
+type Scene = {
+  shot: ShotName;
+  does: string;
+  told: readonly (Result | Study)[];
+};
+
 /**
- * What I do and what came of it, one scene each. `does` leads, `did` follows, and `figure` stands on the floor
- * under its `label`. No names of products or internal models here.
+ * What I do and what came of it, one scene each. `does` leads, and what is `told` follows. No names of products or
+ * internal models here.
  */
-export const story = [
+export const story: readonly Scene[] = [
   {
     shot: "voice",
     does: "I build voices that sound real.",
-    did: "Voice cloning at half the GPU cost. Underneath sits my text normalization engine: numbers, dates, units and currencies, verbalized in 60+ languages with 30% fewer mispronunciations.",
-    figure: "5×",
-    label: "Voice cloning speed-up",
+    told: [
+      {
+        did: "Voice cloning at half the GPU cost. Underneath sits my text normalization engine: numbers, dates, units and currencies, verbalized in 60+ languages with 30% fewer mispronunciations.",
+        figure: "5×",
+        label: "Voice cloning speed-up",
+      },
+    ],
   },
   {
     shot: "lips",
     does: "I make faces match every word.",
-    did: "Audio-driven facial synthesis: phonemes become visemes, every 40 ms of sound drives one frame, and temporal consistency holds the face together in between. Trained and benchmarked across 10+ frameworks, with 40% less jitter.",
-    figure: "35%",
-    label: "Gain in lip-sync fidelity",
+    told: [
+      {
+        did: "Audio-driven facial synthesis: phonemes become visemes, every 40 ms of sound drives one frame, and temporal consistency holds the face together in between. Trained and benchmarked across 10+ frameworks, with 40% less jitter.",
+        figure: "35%",
+        label: "Gain in lip-sync fidelity",
+      },
+    ],
   },
   {
     shot: "page",
     does: "I turn documents into data.",
-    did: "Detectors segment the layout, transformers read every region, and structured fields come out the other end. OCR and layout intelligence, at production scale.",
-    figure: "92%",
-    label: "Extraction accuracy in production",
+    told: [
+      {
+        did: "Detectors segment the layout, transformers read every region, and structured fields come out the other end. OCR and layout intelligence, at production scale.",
+        figure: "92%",
+        label: "Extraction accuracy in production",
+      },
+    ],
   },
   {
-    shot: "doubt",
-    does: "I teach models to say “I don’t know.”",
-    did: "My research is on hallucination. With SFT, DPO and GRPO I post-trained a small language model to decline instead of guess. Its held-out pass rate rose from 58% to 72%.",
-    figure: "89%",
-    label: "Unanswerable questions declined, up from 22%",
+    shot: "research",
+    does: "I research why models fail.",
+    told: [
+      {
+        topic: "Hallucination",
+        did: "Models would rather guess than pass. SFT, DPO and GRPO taught a 1.7B LLM to decline, and balanced preference pairs cut its false refusals by two thirds.",
+        figure: "89%",
+        label: "Unanswerable questions declined, up from 22%",
+        form: "guesses",
+        asks: [
+          { ask: "Next week’s lottery?", says: "I don’t know", pass: "shrug" },
+          { ask: "7 × 8?", says: "56" },
+          { ask: "What am I thinking?", says: "I don’t know", pass: "shrug" },
+          { ask: "Capital of Peru?", says: "Lima" },
+        ],
+      },
+      {
+        topic: "Vision",
+        did: "Ask about a year the chart doesn’t show, and a vision-language model makes up a value. Tuned with QLoRA it says so instead, even where the wording gives nothing away.",
+        figure: "<1%",
+        label: "Made-up values for missing years, down from 46%",
+        form: "years",
+        asks: [
+          { ask: "Sales in 2019?", says: "Not in the chart", pass: "shake" },
+          { ask: "The best year?", says: "2018" },
+        ],
+      },
+      {
+        topic: "Speech",
+        did: "LoRA tuning cut character errors by 27 to 48% across three languages, but broke the refusal of pure noise. DPO brought that back to 96%.",
+        figure: "0 dB",
+        label: "Recognition in noise as loud as the voice",
+        form: "hearing",
+        asks: [
+          { ask: "Listening…", says: "Next stop, please" },
+          { ask: "Listening…", says: "Only noise", pass: "shake" },
+        ],
+      },
+      {
+        topic: "Retrieval",
+        did: "People don’t type the way documents are written. An embedding model, tuned contrastively on hard negatives, finds the match across scripts and spellings.",
+        figure: "<15 ms",
+        label: "Per semantic search on a laptop, in 274 MB",
+        form: "matches",
+        asks: [
+          { ask: "adress chnge", says: "Change of address" },
+          { ask: "cant log in", says: "Reset a password" },
+        ],
+      },
+      {
+        topic: "Inference",
+        did: "The fastest engine for one user isn’t the fastest for a crowd. Over 5,013 requests vLLM won alone, and SGLang kept p95 latency three times lower in bursts.",
+        figure: "3×",
+        label: "Shorter tail latency in bursts, on the same GPU",
+        form: "queues",
+        asks: [
+          { ask: "1 user", says: "Both fast" },
+          { ask: "A crowd", says: "3× apart" },
+        ],
+      },
+    ],
   },
   {
     shot: "run",
     does: "Then I ship it, and it stays up.",
-    did: "Real-time speech services at 99.5% uptime. When a model is too slow or too big, I go down to the GPU: kernel fusion, custom Triton kernels, and 4-bit quantization that fit a 31B model into a third of its memory with no accuracy lost.",
-    figure: "64+",
-    label: "Concurrent users, first audio in under 300 ms",
+    told: [
+      {
+        did: "Real-time speech at 99.5% uptime, on a GPU stack with kernel fusion, custom Triton kernels and continuous batching. My 4-bit quantization fits a 31B model into a third of its memory at the same overall accuracy.",
+        figure: "64+",
+        label: "Concurrent users, first audio in under 300 ms",
+      },
+    ],
   },
-] as const;
+];
+
+/** The topics I research, for the scene that goes through them. */
+export const studies = story.flatMap(({ told }) =>
+  told.filter((one): one is Study => "topic" in one),
+);
 
 /** What the scene with the document gets out of it. `from` is the box it stands in, see src/studio/document.ts. */
 export const fields = [
   { name: "Invoice", value: "1042", from: "Number" },
   { name: "Due", value: "Mar 31, 2026", from: "Date" },
   { name: "Total", value: "$4,920.00", from: "Total" },
-] as const;
-
-/** The same question asked of other kinds of model. */
-export const findings = [
-  {
-    of: "Vision",
-    found:
-      "Refused 99.7% of templated trick questions, fell for 97% of freely worded ones. It knew phrasing, not charts.",
-  },
-  {
-    of: "Speech",
-    found:
-      "Noise tuning cut errors by about a third but broke refusal of pure noise. DPO restored it, 19% to 96%.",
-  },
 ] as const;
 
 export type Role = {

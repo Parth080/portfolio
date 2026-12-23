@@ -51,20 +51,29 @@ const turnTo = (page: Page, index: number) =>
     });
   }, index);
 
-/** Without the live scene every scene brings its own figure and picture, and takes no more room than those need. */
+/** Every scene brings its own figures and a picture, and all of its texts can be read. */
+async function showsPictures(page: Page) {
+  for (const scene of await page.locator(".scene").all()) {
+    const texts = await scene.locator(".scene-did").all();
+    const figures = await scene.locator(".scene-figure").all();
+    expect(figures.length).toBe(texts.length);
+    for (const one of [...texts, ...figures]) await expect(one).toBeVisible();
+    await expect(scene.locator(".word").last()).toHaveCSS("opacity", "1");
+    await expect(scene.locator(".scene-robot")).toBeVisible();
+    await expect(scene.locator(".scene-text")).toHaveCSS("opacity", "1");
+  }
+}
+
+/** Without the live scene no scene takes more room than its texts and pictures need. */
 async function standsStill(page: Page) {
   const tall = await page
-    .locator(".scene")
+    .locator(".scene:not(:has(.topics))")
     .evaluateAll((all) =>
       all.map((e) => e.getBoundingClientRect().height / innerHeight),
     );
   expect(tall.length).toBeGreaterThan(3);
   for (const screens of tall) expect(screens).toBeLessThan(1.3);
-  for (const scene of await page.locator(".scene").all()) {
-    await expect(scene.locator(".scene-figure")).toBeVisible();
-    await expect(scene.locator(".scene-robot")).toBeVisible();
-    await expect(scene.locator(".scene-text")).toHaveCSS("opacity", "1");
-  }
+  await showsPictures(page);
 }
 
 test("the robot starts, and every scene has its say", async ({ page }) => {
@@ -79,11 +88,11 @@ test("the robot starts, and every scene has its say", async ({ page }) => {
   expect(await scenes.count()).toBeGreaterThan(3);
   for (const scene of await scenes.all()) {
     await toMiddle(scene);
-    await expect(scene.getByRole("heading")).toBeInViewport();
+    await expect(scene.locator(".scene-does")).toBeInViewport();
     await expect(scene.locator(".scene-text")).toHaveCSS("opacity", "1");
     // The figure stands in the room, not on the page. Its label is on the page, right above it.
-    await expect(scene.locator(".scene-figure")).toBeHidden();
-    const label = scene.locator(".scene-label");
+    await expect(scene.locator(".scene-figure").first()).toBeHidden();
+    const label = scene.locator(".scene-label").filter({ visible: true });
     await expect(label).toBeVisible();
     await expect(label).toHaveCSS("opacity", "1");
     const between = async () => {
@@ -102,6 +111,32 @@ test("the robot starts, and every scene has its say", async ({ page }) => {
   // Only the picture it opens with. The others are for devices without 3D.
   expect([...new Set(pictures)]).toEqual(["/studio/dark.webp"]);
   expect(complaints).toEqual([]);
+});
+
+test("the names of the topics I research lead to each of them", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await live(page);
+  const scene = page.locator("[data-shot=research]");
+  await toMiddle(scene);
+  const names = scene.getByRole("navigation").getByRole("link");
+  const texts = scene.locator(".scene-did");
+  const labels = scene.locator(".scene-label");
+  const count = await names.count();
+  expect(count).toBeGreaterThan(3);
+  expect(await texts.count()).toBe(count);
+  for (const at of [count - 1, 0, 2]) {
+    await names.nth(at).click();
+    await expect(names.nth(at)).toHaveAttribute("aria-current", "true");
+    // One text and one label at a time.
+    for (let i = 0; i < count; i++) {
+      const word = texts.nth(i).locator(".word").last();
+      await expect(word).toHaveCSS("opacity", i === at ? "1" : "0");
+      await expect(labels.nth(i)).toBeVisible({ visible: i === at });
+    }
+    await expect(names.nth(at)).toBeInViewport();
+  }
 });
 
 test("the links in the header land where their sections begin", async ({
@@ -321,11 +356,7 @@ test("a phone held sideways gets pictures, and the scene again when it is turned
   await page.setViewportSize({ width: 844, height: 390 });
   await page.goto("/");
   await expect(page.locator(".studio[data-live=picture]")).toBeAttached();
-  for (const scene of await page.locator(".scene").all()) {
-    await expect(scene.locator(".scene-figure")).toBeVisible();
-    await expect(scene.locator(".scene-robot")).toBeVisible();
-    await expect(scene.locator(".scene-text")).toHaveCSS("opacity", "1");
-  }
+  await showsPictures(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await live(page);
   await expect(page.locator(".scene-figure").first()).toBeHidden();

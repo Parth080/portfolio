@@ -1,15 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { roles } from "@/content/profile";
-import {
-  type FormName,
-  forms,
-  isForm,
-  MOST,
-  Pen,
-  REACH,
-  SIZE,
-  tunnel,
-} from "./forms";
+import { roles, studies } from "@/content/profile";
+import { dials, STEP } from "./dial";
+import { type FormName, forms, isForm, tunnel } from "./forms";
+import { type Asked, MOST, Pen, REACH, SILENCE, SIZE } from "./pen";
 import { GATE, type Screen, seen, take } from "./shots";
 
 const names = Object.keys(forms) as FormName[];
@@ -30,9 +23,12 @@ const strokes = (pen: Pen) =>
     };
   });
 
-describe("the drawings on the walk", () => {
-  it("has one of its own for everything that was done", () => {
-    const used = roles.flatMap(({ did }) => did.map(({ form }) => form));
+describe("the drawings", () => {
+  it("has one of its own for everything that was done, and for every topic of research", () => {
+    const used = [
+      ...studies.map(({ form }) => form),
+      ...roles.flatMap(({ did }) => did.map(({ form }) => form)),
+    ];
     expect(used.every(isForm)).toBe(true);
     expect([...used].sort()).toEqual([...names].sort());
   });
@@ -45,12 +41,14 @@ describe("the drawings on the walk", () => {
   for (const name of names)
     it(`${name}: the same strokes all along, in the room and off the text`, () => {
       const pen = new Pen();
-      forms[name](pen, 0, 0);
+      forms[name](pen, 0, 0, SILENCE);
       const { count } = pen;
       expect(count).toBeGreaterThan(80);
       expect(count).toBeLessThanOrEqual(MOST);
-      const all = times.flatMap((t) => {
-        forms[name](pen, t, t * 0.8);
+      const all = times.flatMap((t, i) => {
+        const given = Number(t % 4 > 1.2);
+        const asked = { t: t % 4, given, pass: i % 3 === 0, turn: i % 2 };
+        forms[name](pen, t, t * 0.8, asked);
         expect(pen.count).toBe(count);
         expect(pen.loud).toBeGreaterThanOrEqual(0);
         expect(pen.loud).toBeLessThanOrEqual(1);
@@ -93,8 +91,53 @@ describe("the drawings on the walk", () => {
       expect(((work.side - left) * 1.6 * work.high) / 2).toBeLessThan(REACH);
       // White is what goes in, orange is what comes of it.
       const orange = all.filter(({ lit, hot }) => lit > 0.5 && hot > 0.5);
-      expect(orange.length).toBeGreaterThan(times.length);
+      expect(orange.length).toBeGreaterThan(name in dials ? 0 : times.length);
     });
+
+  it("answers on the ring only when there is an answer", () => {
+    const pen = new Pen();
+    /** How many lights are orange, and how high the highest one is. */
+    const shown = (name: keyof typeof dials, asked: Partial<Asked>) => {
+      dials[name](pen, 3, 0, { ...SILENCE, t: 3, given: 1, ...asked });
+      const all = strokes(pen).filter(({ lit }) => lit > 0.5);
+      return {
+        orange: all.filter(({ hot }) => hot > 0.5).length,
+        high: Math.max(...all.map(({ a, b }) => Math.abs(b[1] - a[1]))),
+      };
+    };
+    // One guess stands out, or all are the same.
+    expect(shown("guesses", {})).toMatchObject({ orange: 1 });
+    const flat = shown("guesses", { pass: true });
+    expect(flat.orange).toBe(0);
+    expect(flat.high).toBeLessThan(0.2);
+    expect(shown("hearing", {}).orange).toBeGreaterThan(20);
+    expect(shown("hearing", { pass: true }).orange).toBe(0);
+    expect(shown("matches", {}).orange).toBe(3);
+    // The last ones of a crowd wait about three times as long on one side as on the other.
+    dials.queues(pen, 3, 0, { t: 3, given: 1, pass: false, turn: 1 });
+    const [white, orange] = [0, 1].map((hot) =>
+      Math.max(
+        ...strokes(pen)
+          .filter((one) => one.hot === hot)
+          .map(({ a, b }) => b[1] - a[1]),
+      ),
+    );
+    expect(white / orange).toBeCloseTo(3.15, 1);
+  });
+
+  it("keeps every light of the ring in its place from one topic to the next", () => {
+    const [before, after] = [new Pen(), new Pen()];
+    const all = Object.values(dials);
+    for (let i = 1; i < all.length; i++) {
+      all[i - 1](before, 3, STEP * i - 1e-4, SILENCE);
+      all[i](after, 0, STEP * i, SILENCE);
+      const next = strokes(after);
+      strokes(before).forEach(({ a }, n) => {
+        const [dx, dz] = [a[0] - next[n].a[0], a[2] - next[n].a[2]];
+        expect(Math.hypot(dx, dz)).toBeLessThan(0.01);
+      });
+    }
+  });
 
   it("walks through a tunnel that fits into the frames and moves with the room", () => {
     const pen = new Pen();

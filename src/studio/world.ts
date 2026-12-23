@@ -25,16 +25,18 @@ import {
 } from "three/webgpu";
 import { Act } from "./act";
 import { Covers } from "./covers";
+import { RADIUS, STEP } from "./dial";
 import { Figures } from "./figures";
 import { Gates } from "./gates";
 import { createLight, type Light } from "./light";
 import { Paper } from "./paper";
+import { type Asked, SILENCE } from "./pen";
 import { buildRobot, type Robot } from "./robot";
 import { createFloor, glow, glowAt, wall } from "./room";
 import { GATE, lens, MARKS, type Screen, type Shot, take } from "./shots";
 import { createSkins, LAMP, type Skins } from "./skins";
+import { type Drawn, fill, Strokes } from "./strokes";
 import { Crowd, Row } from "./voices";
-import { type Drawn, Work } from "./work";
 
 export type Words = {
   /** The giant figures, one for each entry in MARKS. */
@@ -45,7 +47,7 @@ export type Words = {
   font: string;
 };
 
-/** How far the drawings around the robot turn while the page scrolls through one of them, in radians. */
+/** How far the drawings on the walk turn while the page scrolls through one of them, in radians. */
 const SPIN = 0.6;
 
 /** The room, the robot and everything around it, drawn on one canvas. */
@@ -63,9 +65,12 @@ export class World {
   private crowd = new Crowd();
   readonly paper: Paper;
   private gates: Gates;
-  readonly work = new Work();
-  /** What the strokes of light around the robot draw. */
+  readonly strokes = new Strokes();
+  /** What the strokes of light around the robot draw, and what the robot was asked meanwhile. */
   drawn: Drawn = "tunnel";
+  asked: Asked = SILENCE;
+  /** How many metres they have next to the robot, in the scene about research and on the walk. */
+  private room = { study: 1, gates: 1 };
   /** The light that the giant figures and the frames throw on the robot. */
   private spill = new PointLight(LAMP, 0, 0, 1.6);
   private dim = uniform(0);
@@ -77,9 +82,8 @@ export class World {
   simple = false;
   /** 0 a dark room, 1 fully lit. */
   power = 1;
-  /** The sound of its voice right now, and how sure it is of its answer, both 0 to 1. */
+  /** The sound of its voice right now, from 0 to 1. */
   sound = 0;
-  sure = 0;
 
   static async open(canvas: HTMLCanvasElement, small: boolean, words: Words) {
     const renderer = new WebGPURenderer({ canvas, antialias: true });
@@ -114,7 +118,7 @@ export class World {
       this.paper.group,
       ...this.paper.beams,
       this.gates.group,
-      this.work.mesh,
+      this.strokes.mesh,
       this.spill,
     );
 
@@ -142,10 +146,22 @@ export class World {
   size(w: number, h: number, ratio: number, screen: Screen) {
     const { tall, edge, column } = screen;
     this.page = { w, h, edge, column: tall ? -9 : column };
+    const work = take("work", 0, screen);
+    this.gates.size(work, screen);
+    const room = ({ side, high }: Shot, end: number) =>
+      ((side - (tall ? -1 : end)) * screen.aspect * high) / 2;
+    this.room = {
+      study: room(take("research", 1, screen), column),
+      gates: room(work, screen.jobs),
+    };
+    /** The figures of the topics end where the ring of lights begins. */
+    const beside = RADIUS * fill(this.room.study) + 0.16;
     MARKS.forEach((mark, i) => {
       if (!this.figures.all[i]) return;
       const shot = take(mark.shot, 1, screen);
-      this.figures.place(i, screen.tall ? mark.tall : mark.wide, {
+      const wide =
+        mark.shot === "research" ? { ...mark.wide, beside } : mark.wide;
+      this.figures.place(i, tall ? mark.tall : wide, {
         ...lens(shot),
         y: lens(shot).look[1],
         aspect: w / h,
@@ -155,11 +171,7 @@ export class World {
         text: screen.texts[mark.shot] ?? 0,
       });
     });
-    const work = take("work", 0, screen);
-    this.gates.size(work, screen);
-    const end = screen.tall ? -1 : screen.jobs;
-    this.work.size(((work.side - end) * screen.aspect * work.high) / 2);
-    this.paper.tall = screen.tall;
+    this.paper.tall = tall;
     this.gather(screen);
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
@@ -240,13 +252,17 @@ export class World {
       spill.position.set(-GATE.wide / 2, GATE.high - 0.6, z);
       spill.intensity = gate.power * 10;
     }
-    this.row.step(dt, this.sound, shot, this.sure);
+    this.row.step(dt, this.sound, shot.sound);
     this.crowd.step(dt, shot.crowd);
-    this.work.step(dt, this.drawn, {
-      power: shot.gates,
-      spin: shot.told * SPIN,
+    const { study, gates } = shot;
+    const { room } = this;
+    this.strokes.step(dt, this.drawn, {
+      power: Math.max(study, gates),
+      spin: study > gates ? shot.topic * STEP : shot.told * SPIN,
       way: this.gates.walked(shot),
+      room: (study * room.study + gates * room.gates) / (study + gates || 1),
       fine: shot.high / this.page.h,
+      asked: this.asked,
     });
     this.paper.step(
       dt,
@@ -261,10 +277,12 @@ export class World {
   /** Where things the page has to line up with are right now. */
   get placed() {
     const { shot, camera, page } = this;
-    if (!shot) return { covers: [], posts: [], marks: [], walk: 0, told: 0 };
+    if (!shot)
+      return { covers: [], posts: [], marks: [], walk: 0, told: 0, topic: 0 };
     return {
       walk: shot.walk,
       told: shot.told,
+      topic: shot.topic,
       marks: this.figures.placed(camera, page.w, page.h),
       covers: this.covers.placed(shot, camera, page.w, page.h),
       posts: this.gates.placed(shot, camera, page.w, page.h),
@@ -308,7 +326,7 @@ export class World {
     this.crowd.dispose();
     this.paper.dispose();
     this.gates.dispose();
-    this.work.dispose();
+    this.strokes.dispose();
     this.covers.dispose();
     this.floor.dispose();
     this.light.dispose();

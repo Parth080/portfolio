@@ -30,6 +30,7 @@ type Pose = {
   say?: string;
   speaks?: { script: "read" | "sync"; at: number };
   unsure?: boolean;
+  draws?: { form: string; asked: Record<string, unknown>; room: number };
   wave?: boolean;
   seconds?: number;
   wall?: number;
@@ -100,12 +101,17 @@ const robots: Record<string, Pose> = {
     change: { high: 4.9, y: 2.42, scan: 0.62 },
     say: found.findLast(({ at }) => at < 0.62)?.say,
   },
-  doubt: {
-    shot: "doubt",
+  research: {
+    shot: "research",
     lit: true,
     change: { high: 5.3, y: 2.2 },
     say: "I don’t know",
     unsure: true,
+    draws: {
+      form: "guesses",
+      asked: { t: 3, given: 1, pass: true, turn: 0 },
+      room: 2.35,
+    },
   },
   run: {
     shot: "run",

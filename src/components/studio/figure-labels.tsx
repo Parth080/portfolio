@@ -7,9 +7,16 @@ import { speech } from "@/studio/speech";
 /** Keeps the label of the giant figure that is lit right above it, wherever the camera goes. */
 export function FigureLabels() {
   useEffect(() => {
-    const labels = MARKS.map(({ shot }) =>
-      document.querySelector<HTMLElement>(`[data-shot="${shot}"] [data-label]`),
-    );
+    // A scene can have several. They come in the same order as the figures.
+    const taken = new Map<string, number>();
+    const labels = MARKS.map(({ shot }) => {
+      const nth = taken.get(shot) ?? 0;
+      taken.set(shot, nth + 1);
+      const all = document.querySelectorAll<HTMLElement>(
+        `[data-shot="${shot}"] [data-label]`,
+      );
+      return all[nth];
+    });
     const views = labels.map((label) => label?.closest(".scene-view"));
     const off = speech.on("frame", ({ marks }) => {
       marks.forEach(({ left, top, power }, i) => {

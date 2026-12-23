@@ -26,9 +26,11 @@ export type Shot = Built & {
   turn: number;
   /** Which giant figure is lit, see MARKS. Halfway between two there is none. */
   mark: number;
-  /** 0 to 1: the row of lights behind it follows its voice, or shows how sure it is of an answer. */
+  /** 0 to 1: the row of lights behind it follows its voice. */
   sound: number;
-  doubt: number;
+  /** 0 to 1: a ring of lights around it shows what it is studying. Then which topic that is, counted from 0. */
+  study: number;
+  topic: number;
   /** 0 to 1: the recording that runs across its face while it speaks. */
   track: number;
   /** 0 to 1: a document in front of it, and how far down that it has read. */
@@ -81,7 +83,8 @@ const first: Shot = {
   turn: -20,
   mark: 0,
   sound: 0,
-  doubt: 0,
+  study: 0,
+  topic: 0,
   track: 0,
   paper: 0,
   scan: 0,
@@ -97,6 +100,15 @@ const first: Shot = {
 
 /** On an upright screen the text is on top and the robot under it. */
 const upright: Partial<Shot> = { side: 0, up: -0.4, high: 9, y: 2 };
+
+/** How many topics the scene about research goes through, and how many screens of scrolling each of them gets. */
+export const TOPICS = 5;
+export const STUDY = 0.5;
+/** Which giant figure is lit in the scenes from the research on, see MARKS. Most of the page has none. */
+const RESEARCH = 4;
+const RUN = RESEARCH + TOPICS;
+const NONE = RUN + 1;
+const LOST = NONE + 1;
 
 /** `fit` is for upright screens: the highest and the lowest thing to show under the figure, and how much from left to right, in metres. */
 type Take = {
@@ -199,8 +211,8 @@ const takes = {
       fit: { top: 5, low: 0.9, wide: 2.9 },
     },
   },
-  /** Research: how sure it is of an answer, and what it does when it isn't. */
-  doubt: {
+  /** Research: one topic after the other on the ring of lights, and what it does when there is no answer. */
+  research: {
     wide: {
       from: {
         ...whole,
@@ -211,15 +223,15 @@ const takes = {
         side: 0.46,
         turn: -28,
         pitch: 6,
-        mark: 3.7,
-        doubt: 0,
+        mark: RESEARCH - 0.3,
+        study: 0,
       },
-      to: { arms: 1, high: 5, y: 2.25, turn: -6, mark: 4, doubt: 1 },
+      to: { arms: 1, high: 5, y: 2.25, turn: -6, mark: RESEARCH, study: 1 },
     },
     tall: {
       from: { ...upright, arms: 0, legs: -1, turn: -22 },
       to: { turn: 8 },
-      fit: { top: 5, low: 1, wide: 3.3 },
+      fit: { top: 5, low: 0.9, wide: 4 },
     },
   },
   /** In production: it stands, and every light around it is someone talking to it. */
@@ -233,10 +245,10 @@ const takes = {
         side: 0.48,
         turn: -2,
         pitch: 7,
-        mark: 4.7,
+        mark: RUN - 0.3,
         crowd: 0,
       },
-      to: { legs: 1, high: 6.5, y: 1.95, turn: -26, mark: 5, crowd: 1 },
+      to: { legs: 1, high: 6.5, y: 1.95, turn: -26, mark: RUN, crowd: 1 },
     },
     tall: {
       from: upright,
@@ -252,7 +264,7 @@ const takes = {
         side: 0.5,
         turn: -23,
         pitch: 1,
-        mark: 6,
+        mark: NONE,
         gates: 1,
       },
       to: { turn: -10 },
@@ -271,7 +283,7 @@ const takes = {
         up: 0.02,
         turn: 0,
         pitch: 9,
-        mark: 7,
+        mark: NONE,
         ring: 1,
       },
     },
@@ -279,7 +291,7 @@ const takes = {
   },
   tools: {
     wide: {
-      from: { high: 3.5, y: 3, side: 0.6, turn: -28, pitch: 3, mark: 8 },
+      from: { high: 3.5, y: 3, side: 0.6, turn: -28, pitch: 3, mark: NONE },
       to: { high: 3.2, turn: -22 },
     },
     tall: { from: { ...upright, up: -0.2, dim: 0.88 } },
@@ -287,14 +299,14 @@ const takes = {
   /** `y` is where the top of the form cuts the robot off. */
   contact: {
     wide: {
-      from: { high: 5.3, y: 2.05, side: 0.5, turn: -10, mark: 8, behind: 1 },
+      from: { high: 5.3, y: 2.05, side: 0.5, turn: -10, mark: NONE, behind: 1 },
     },
     tall: { from: { ...upright, high: 7.6, y: 2.05, turn: 0 } },
   },
   /** Where there is no page. */
   lost: {
     wide: {
-      from: { high: 5.8, y: 2, side: 0.46, turn: -24, pitch: 4, mark: 9 },
+      from: { high: 5.8, y: 2, side: 0.46, turn: -24, pitch: 4, mark: LOST },
     },
     tall: {
       from: upright,
@@ -304,14 +316,14 @@ const takes = {
   /** The first screen of a project: its cover stands on the right, its text in front of the robot. */
   project: {
     wide: {
-      from: { high: 7.4, y: 2.4, side: -0.5, turn: 30, mark: 8, dim: 0.9 },
+      from: { high: 7.4, y: 2.4, side: -0.5, turn: 30, mark: NONE, dim: 0.9 },
     },
     tall: { from: { ...upright, dim: 0.88 } },
   },
   /** For pages with a lot to read: only a hint of the robot, so the text in front of it stays easy to read. */
   still: {
     wide: {
-      from: { high: 6, y: 1.9, side: 0.66, turn: -30, mark: 8, dim: 0.8 },
+      from: { high: 6, y: 1.9, side: 0.66, turn: -30, mark: NONE, dim: 0.8 },
     },
     tall: { from: { ...upright, dim: 0.88 } },
   },
@@ -320,14 +332,13 @@ const takes = {
 /** How far things reach to the left of the robot's middle, in metres: its head, its arms, and the page it reads. */
 const HEAD = 1.12;
 const ARMS = 1.46;
-const SHRUG = 2.05;
 const PAPER = 2.3;
 /** On upright screens the figures hang in the air between the text and the robot. */
 const hung: Stand = { hangs: true, wide: 0.86, high: 0.125, far: 5 };
 /** How much of the screen's height such a figure gets when the text ends at `text`. */
 export const hanging = (text: number) =>
   Math.min(hung.high, ((text + 1) / 2) * 0.24);
-/** The scenes with a giant figure in them, and how it stands on wide and on upright screens. */
+/** Where there are giant figures, and how they stand on wide and on upright screens. Every topic of a scene has one. */
 export const MARKS: {
   mark: number;
   shot: ShotName;
@@ -352,20 +363,21 @@ export const MARKS: {
     wide: { wide: 0.42, high: 0.3, far: 5, beside: PAPER },
     tall: hung,
   },
-  {
-    mark: 4,
-    shot: "doubt",
-    wide: { wide: 0.42, high: 0.3, far: 4, beside: SHRUG },
+  ...Array.from({ length: TOPICS }, (_, topic) => ({
+    mark: RESEARCH + topic,
+    shot: "research" as const,
+    // Up to the ring of lights: see World.size.
+    wide: { wide: 0.42, high: 0.3, far: 4 },
     tall: hung,
-  },
+  })),
   {
-    mark: 5,
+    mark: RUN,
     shot: "run",
     wide: { wide: 0.5, high: 0.3, far: 2.6, beside: ARMS },
     tall: hung,
   },
   {
-    mark: 9,
+    mark: LOST,
     shot: "lost",
     wide: { wide: 0.46, high: 0.32, far: 2.5, beside: ARMS },
     tall: hung,
@@ -418,8 +430,8 @@ export const ease = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 /** The same, but it never quite stands still: `least` of its way it goes evenly. Scrolling always has to show. */
 const drift = (t: number, least: number) => least * t + (1 - least) * ease(t);
 /**
- * Which stretch of a scene each thing happens in, from 0 to 1. The part a scene is about and its figure come
- * together first. Whatever isn't here takes the whole scene.
+ * When each thing happens in a scene, in screens of scrolling. The part a scene is about and its figure come together
+ * first. Whatever isn't here takes the whole scene.
  */
 const FIRST = [0.04, 0.44] as const;
 /** When the document is read. The page uses it too, to show what has been found. */
@@ -431,7 +443,7 @@ const timing: Partial<Record<keyof Shot, readonly [number, number]>> = {
   track: [0.3, 0.48],
   paper: [0.1, 0.36],
   scan: SCAN,
-  doubt: [0.3, 0.5],
+  study: [0.12, 0.4],
   crowd: [0.22, 0.96],
 };
 /** These follow the scrolling as it is, without starting and stopping softly. */
@@ -455,9 +467,10 @@ export function take(
     for (const key of ["high", "y", "side", "up"] as const)
       to[key] = tall?.to?.[key] ?? from[key];
   const shot = { ...from };
+  const long = name === "research" ? TOPICS * STUDY : 1;
   for (const key of Object.keys(from) as (keyof Shot)[]) {
-    const [a, b] = timing[key] ?? [0, 1];
-    const t = clamp((k - a) / (b - a));
+    const [a, b] = timing[key] ?? [0, long];
+    const t = clamp((k * long - a) / (b - a));
     const soft = key in timing && !plain.includes(key);
     shot[key] = from[key] + (to[key] - from[key]) * (soft ? ease(t) : t);
   }
@@ -500,11 +513,23 @@ function onward(
   stops: readonly number[],
 ) {
   if (name === "work") return { ...shot, ...walkAt(k, stops) };
+  if (name === "research") return { ...shot, ...topicAt(k, shot.mark) };
   if (name !== "projects") return shot;
   // The camera lingers at each cover and moves on in between.
   const along = k * (stops.length - 1);
   const i = Math.floor(along);
   return { ...shot, cover: i + drift(along - i, 0.22) };
+}
+
+/** One topic after the other. The figure of each goes out just before the next one lights up. */
+function topicAt(k: number, mark: number) {
+  // Never quite at the end, where another one would begin.
+  const topic = Math.min(TOPICS - 0.001, k * TOPICS);
+  const i = Math.floor(topic);
+  const change = 0.1;
+  const come = i > 0 ? 1 - ease(clamp((topic - i) / change)) : 0;
+  const go = i < TOPICS - 1 ? 1 - ease(clamp((i + 1 - topic) / change)) : 0;
+  return { topic, mark: mark + i + (go - come) / 2 };
 }
 
 /** What scrolling does on the walk, in screens: how much of it each thing gets, and the way from stop to stop. */
@@ -549,6 +574,7 @@ function walkAt(k: number, stops: readonly number[]) {
 const shownBy: Partial<Record<keyof Shot, keyof Shot>> = {
   walk: "gates",
   told: "gates",
+  topic: "study",
   cover: "ring",
   scan: "paper",
 };

@@ -55,8 +55,9 @@ export class Act {
   /** What its mouth and its voice are doing, see speech.ts. */
   says: Mouth = REST;
   smile = 1;
-  /** 1 while it doesn't know the answer. */
+  /** 1 while it doesn't know the answer, and 1 while it knows that there is none. */
   unsure = 0;
+  denies = 0;
   private time = 0;
   private yaw = new Spring(0, 70, 13);
   private nod = new Spring(0.34, 70, 13);
@@ -65,6 +66,7 @@ export class Act {
   private whip = new Spring(0, 130, 5);
   private raised = new Spring(0, 60, 11);
   private shrug = new Spring(0, 80, 14);
+  private shake = new Spring(0, 90, 15);
   private pace = new Spring(0, 40, 12);
   private walked = 0;
   private waving = 0;
@@ -82,6 +84,11 @@ export class Act {
   }
   wave(seconds = 2.2) {
     this.waving = seconds;
+  }
+  /** A nod, when it has the answer. */
+  agree() {
+    this.nod.speed += 2.2;
+    this.whip.speed += 3;
   }
 
   step(dt: number, shot: Shot) {
@@ -135,9 +142,10 @@ export class Act {
       dt,
     );
     const shrug = this.shrug.to(this.unsure * clamp(shot.arms), dt);
+    const shake = this.shake.to(this.denies, dt) * Math.sin(time * 9) * 0.24;
     robot.head.rotation.set(
       nod + loud * 0.03,
-      yaw - swing * 0.09,
+      yaw - swing * 0.09 + shake,
       -yaw * 0.07 + Math.sin(time * 0.7) * 0.012 * up - shrug * 0.12,
     );
     robot.head.position.y = 0.7 - 0.035 * (1 - up) + loud * 0.008;
@@ -167,7 +175,8 @@ export class Act {
     mouth.wide.value += (this.says.wide - mouth.wide.value) * soon;
     const still = loud < 0.001 && mouth.open.value < 0.03;
     mouth.smile.value +=
-      ((still ? this.smile * (1 - shrug) : 0) - mouth.smile.value) *
+      ((still ? this.smile * (1 - Math.max(shrug, this.denies)) : 0) -
+        mouth.smile.value) *
       clamp(dt * (still ? 4 : 20));
     joints.membrane.position.z =
       Math.sin(time * 88) * 0.014 * talk + talk * 0.022;

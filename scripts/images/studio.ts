@@ -18,7 +18,9 @@ import {
   Scene,
   WebGPURenderer,
 } from "three/webgpu";
+import type { FormName } from "../../src/studio/forms";
 import { createLight } from "../../src/studio/light";
+import type { Asked } from "../../src/studio/pen";
 import { createFloor, glow, wall } from "../../src/studio/room";
 import {
   ball,
@@ -220,6 +222,8 @@ type Pose = {
   /** In the middle of the first line of a script, so many seconds after it began. */
   speaks?: { script: "read" | "sync"; at: number };
   unsure?: boolean;
+  /** What the strokes of light around it draw, and how many metres they have on each side. */
+  draws?: { form: FormName; asked: Asked; room: number };
   wave?: boolean;
   /** How long it has been awake: enough for everything that swings to come to rest, and between two blinks. */
   seconds?: number;
@@ -235,6 +239,7 @@ async function robot({
   say = "",
   speaks,
   unsure,
+  draws,
   wave,
   seconds = 2.1,
   wall = 0,
@@ -260,6 +265,13 @@ async function robot({
     ring: false,
     walk: false,
   };
+  if (draws) {
+    // The room next to it is measured from where the text ends.
+    const { side, high } = take(shot, 1, screen);
+    screen.column = side - (draws.room * 2) / (high * screen.aspect);
+    world.drawn = draws.form;
+    world.asked = draws.asked;
+  }
   world.size(w, h, devicePixelRatio, screen);
   world.power = lit ? 1 : 0;
   world.act.awake = lit ? 1 : 0;

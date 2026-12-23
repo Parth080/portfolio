@@ -7,16 +7,9 @@ import {
   InstancedMesh,
   MeshBasicNodeMaterial,
 } from "three/webgpu";
-import {
-  type FormName,
-  forms,
-  MOST,
-  Pen,
-  REACH,
-  SIZE,
-  tunnel,
-  wrap,
-} from "./forms";
+import { dials } from "./dial";
+import { type FormName, forms, tunnel } from "./forms";
+import { type Asked, MOST, Pen, REACH, SIZE, wrap } from "./pen";
 import { ease } from "./shots";
 import { LAMP, ORANGE } from "./skins";
 
@@ -29,8 +22,28 @@ const WARMER = 1.5;
 /** No stroke is thinner than this, in pixels. Small screens show the room from far away. */
 const THIN = 1.6;
 
-/** What is drawn: one of the drawings, or the tunnel between two stops. */
+/** What is drawn: one of the drawings, or the tunnel between two stops of the walk. */
 export type Drawn = FormName | "tunnel";
+/** How it is drawn right now. */
+export type Moment = {
+  /** How much of it all there is to see, from 0 to 1. */
+  power: number;
+  /** How far the scrolling has turned it, in radians. */
+  spin: number;
+  /** How many metres the robot has walked. */
+  way: number;
+  /** How many metres there are next to the robot, up to the text or the edge of the screen. */
+  room: number;
+  /** The size of a pixel in metres. */
+  fine: number;
+  /** What the robot was asked. */
+  asked: Asked;
+};
+
+/** How much wider or narrower than drawn it all gets, to fill the room there is. */
+export const fill = (room: number) =>
+  Math.min(1.2, Math.max(0.75, room / REACH));
+const isDial = (what: Drawn | null) => what !== null && what in dials;
 
 /** From this far away, in metres, strokes come straight. Those close to the robot fly around it. */
 const [NEAR, FAR] = [2.7, 3.8];
@@ -57,10 +70,10 @@ const still = (): Pose => ({
 });
 
 /**
- * Strokes of light around the robot that draw what was built at each of its stops. There is always the same number of
+ * Strokes of light around the robot that draw what I research and what I built. There is always the same number of
  * them: what is left of one drawing flies off and becomes the next.
  */
-export class Work {
+export class Strokes {
   readonly mesh = new InstancedMesh(
     new BoxGeometry(1, 1, 1),
     new MeshBasicNodeMaterial({
@@ -77,9 +90,10 @@ export class Work {
   private left = Array.from({ length: MOST }, still);
   private goal = still();
   private drawn: Drawn | null = null;
+  /** From one topic to the next every light stays in its place on the ring, and only what it shows changes. */
+  private stays = false;
   private t = 0;
   private thin = 0;
-  /** How much wider or narrower than drawn it all is, to fill the room there is. */
   private wide = 1;
   /** Which stroke of the drawing each one becomes. */
   private shift = 0;
@@ -100,19 +114,10 @@ export class Work {
     });
   }
 
-  /**
-   * Draws the next moment. `power` is how much of it all there is to see, `spin` how far the scrolling has turned it,
-   * `way` how many metres the robot has walked, and `fine` the size of a pixel in metres.
-   */
   step(
     dt: number,
     what: Drawn,
-    {
-      power,
-      spin,
-      way,
-      fine,
-    }: { power: number; spin: number; way: number; fine: number },
+    { power, spin, way, room, fine, asked }: Moment,
   ) {
     this.mesh.visible = power > 0.004;
     this.loud = 0;
@@ -123,16 +128,18 @@ export class Work {
     const { pen, now, left } = this;
     this.t += dt;
     this.thin = fine * THIN;
+    this.wide = fill(room);
     const fresh = what !== this.drawn;
     if (fresh) {
       this.t = 0;
+      this.stays = isDial(this.drawn) && isDial(what);
       this.drawn = what;
       for (let i = 0; i < MOST; i++)
         Object.assign(left[i], now[i], { half: [...now[i].half] });
     }
     if (what === "tunnel") tunnel(pen, way);
-    else forms[what](pen, this.t, spin);
-    if (fresh) this.shift = this.closest();
+    else forms[what](pen, this.t, spin, asked);
+    if (fresh && !this.stays) this.shift = this.closest();
     this.loud = pen.loud;
     for (let i = 0; i < MOST; i++) {
       this.read(i, this.goal);
@@ -141,11 +148,6 @@ export class Work {
     }
     this.mesh.instanceMatrix.needsUpdate = true;
     this.colors.needsUpdate = true;
-  }
-
-  /** `room` is how many metres there are next to the robot, up to the text or the edge of the screen. */
-  size(room: number) {
-    this.wide = Math.min(1.2, Math.max(0.75, room / REACH));
   }
 
   /** How far stroke `i` has come on its flight. They leave one after the other, in no order one could see. */
@@ -176,12 +178,12 @@ export class Work {
     into.hot = hot;
   }
 
-  /** Turns the numbering so that most strokes find their next place close by. */
+  /** Turns the numbering so that most strokes find their next place close by. Often that is where they are already. */
   private closest() {
-    const { goal, left } = this;
-    let [best, least] = [0, Number.POSITIVE_INFINITY];
+    const { goal, left, shift } = this;
+    let [best, least] = [shift, Number.POSITIVE_INFINITY];
     for (let step = 0; step < 32; step++) {
-      this.shift = Math.round((step / 32) * MOST);
+      this.shift = (shift + Math.round((step / 32) * MOST)) % MOST;
       let far = 0;
       for (let i = 0; i < MOST; i += 5) {
         this.read(i, goal);
@@ -195,6 +197,15 @@ export class Work {
 
   private fly(from: Pose, to: Pose, into: Pose, k: number) {
     const mix = (a: number, b: number) => a + (b - a) * k;
+    into.y = mix(from.y, to.y);
+    into.thick = mix(from.thick, to.thick);
+    into.lit = mix(from.lit, to.lit);
+    into.hot = mix(from.hot, to.hot);
+    if (this.stays) {
+      [into.x, into.z] = [to.x, to.z];
+      into.half = [to.half[0], mix(from.half[1], to.half[1]), to.half[2]];
+      return;
+    }
     // On the way it goes a little further out, and gets shorter.
     const up = Math.sin(k * Math.PI);
     const short = 1 - up * 0.55;
@@ -207,13 +218,9 @@ export class Work {
     const bend = 1 - straight;
     into.x = Math.sin(angle) * r * bend + mix(from.x, to.x) * straight;
     into.z = Math.cos(angle) * r * bend + mix(from.z, to.z) * straight;
-    into.y = mix(from.y, to.y);
     into.half[0] = mix(from.half[0], to.half[0]) * short;
     into.half[1] = mix(from.half[1], to.half[1]) * short;
     into.half[2] = mix(from.half[2], to.half[2]) * short;
-    into.thick = mix(from.thick, to.thick);
-    into.lit = mix(from.lit, to.lit);
-    into.hot = mix(from.hot, to.hot);
   }
 
   private write(i: number, pose: Pose, power: number) {

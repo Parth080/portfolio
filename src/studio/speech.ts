@@ -3,10 +3,7 @@ import type { Mark } from "./figures";
 import type { Post } from "./gates";
 import lines from "./lines.json";
 
-/**
- * `hello` is the sign at the start, `read` shows how written things are said, `sync` is spoken face to face, and
- * `ask` is a question with its answer, or with none.
- */
+/** `hello` is the sign at the start, `read` shows how written things are said, and `sync` is spoken face to face. */
 export type Script = keyof typeof lines;
 
 /**
@@ -120,7 +117,8 @@ export function waveAt(text: string, t: number) {
  * `line`: something else is being said. `write`: someone is typing a message. `sent`: it went out.
  * `glide`: the page is on its way to `y` and arrives in so many seconds, or null when a visitor stops it.
  * `frame`: the scene was drawn. This is where the project covers, the frames of light and the giant figures are now,
- * which of the frames the robot is walking through, and which of all the things done on the way is being told.
+ * which of the frames the robot is walking through, which of all the things done on the way is being told, and which
+ * of the topics I research.
  */
 type Events = {
   line: [];
@@ -134,6 +132,7 @@ type Events = {
       marks: Mark[];
       walk: number;
       told: number;
+      topic: number;
     },
   ];
 };
