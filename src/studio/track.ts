@@ -24,12 +24,17 @@ import { saying, waveAt } from "./speech";
 
 /** One bar is one frame of video: 40 milliseconds, at 25 frames a second. */
 const FRAME = 0.04;
-const PIXELS = 12;
-const [WIDE, HIGH] = [2048, 256];
-/** How many seconds the strip holds, how many of them are on the face at once, and where on it a line begins. */
+/** Wide enough that a word fits into the time it takes to say it, at the size below. */
+const PIXELS = 23;
+const LETTERS = 50;
+const [WIDE, HIGH] = [4096, 256];
+/**
+ * How many seconds the strip holds, how many of them are on the face at once, and where on it a line begins. What is
+ * on the face is four times as wide as it is high, like the piece of glass it runs across.
+ */
 const LONG = (WIDE / PIXELS) * FRAME;
-const SEEN = 2.1;
-const LEAD = 1.4;
+const SEEN = ((HIGH * 4) / PIXELS) * FRAME;
+const LEAD = 1.2;
 
 /**
  * The recording on the robot's face: its words over its sound, running through a mark above the mouth. What stands
@@ -76,15 +81,15 @@ export function createTrack(geometry: BufferGeometry, font: string) {
     pen.fillStyle = "#000";
     pen.fillRect(0, 0, WIDE, HIGH);
     pen.fillStyle = "#fff";
-    pen.font = `560 semi-expanded 54px ${font}`;
+    pen.font = `560 ${LETTERS}px ${font}`;
     pen.letterSpacing = "-1px";
     pen.textBaseline = "alphabetic";
-    for (const { word, at } of words) pen.fillText(word, x(at), 62);
+    for (const { word, at } of words) pen.fillText(word, x(at), 60);
     for (let i = 0; i * PIXELS < WIDE; i++) {
       const t = (i * FRAME - LEAD) / seconds;
       const high = 5 + waveAt(text, t) * 122;
       pen.beginPath();
-      pen.roundRect(i * PIXELS + 3, 172 - high / 2, 5.5, high, 2.7);
+      pen.roundRect(i * PIXELS + 6, 172 - high / 2, 10, high, 5);
       pen.fill();
     }
     print.needsUpdate = true;
