@@ -139,6 +139,29 @@ test("the names of the topics I research lead to each of them", async ({
   }
 });
 
+test("wherever the page stops, the number of the topic is there", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await live(page);
+  const scene = page.locator("[data-shot=research]");
+  const labels = scene.locator(".scene-label");
+  const count = await labels.count();
+  for (let i = 0; i < count; i++)
+    // Right after it has taken over from the last one, and right before the next one does.
+    for (const at of [i + 0.02, i + 0.98]) {
+      await scene.evaluate((e, k) => {
+        const { top, height } = e.getBoundingClientRect();
+        scrollTo({
+          top: top + scrollY + k * (height - innerHeight),
+          behavior: "instant",
+        });
+      }, at / count);
+      await expect(labels.nth(i), `at ${at}`).toHaveCSS("opacity", "1");
+      await expect(labels.filter({ visible: true })).toHaveCount(1);
+    }
+});
+
 test("the links in the header land where their sections begin", async ({
   page,
 }) => {
