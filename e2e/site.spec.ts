@@ -257,9 +257,15 @@ test("on the walk one line after the other is told, and pointing at one picks it
     lines.evaluateAll((all) => all.map((e) => "said" in e.dataset));
   const only = (i: number) => async () =>
     (await told()).every((said, at) => said === (at === i));
+  const shades = () =>
+    lines
+      .locator("dd")
+      .evaluateAll((all) => all.map((e) => getComputedStyle(e).color));
   for (const i of [0, 3, 1]) {
     await tell(i);
     await expect.poll(only(i)).toBe(true);
+    // The robot shows which one it is. The text itself reads equally well all the time.
+    expect(new Set(await shades()).size).toBe(1);
   }
   await lines.nth(4).hover();
   await expect.poll(only(4)).toBe(true);
