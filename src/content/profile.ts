@@ -22,7 +22,7 @@ export const story = [
   {
     shot: "voice",
     does: "I build voices that sound real.",
-    did: "Voice cloning at half the GPU cost, streamed in real time. Under it sits my text normalization engine: numbers, dates, units and currencies, verbalized in 60+ languages with 30% fewer mispronunciations.",
+    did: "Voice cloning at half the GPU cost. Underneath sits my text normalization engine: numbers, dates, units and currencies, verbalized in 60+ languages with 30% fewer mispronunciations.",
     figure: "5×",
     label: "Voice cloning speed-up",
   },
@@ -73,7 +73,7 @@ export const findings = [
   {
     of: "Speech",
     found:
-      "Noise tuning cut errors by about a third, but the pipeline then acted on pure noise. DPO took refusals from 19% to 96%.",
+      "Noise tuning cut errors by about a third but broke refusal of pure noise. DPO restored it, 19% to 96%.",
   },
 ] as const;
 
