@@ -243,6 +243,7 @@ async function robot({
     tall: false,
     aspect: w / h,
     edge: -1,
+    column: -1,
     texts: {},
     robot: { high: ROBOT.high, side: 0, up: 0 },
     over: null,

@@ -311,7 +311,7 @@ const takes = {
 const HEAD = 1.12;
 const ARMS = 1.46;
 const SHRUG = 1.75;
-const PAPER = 1.9;
+const PAPER = 2.3;
 /** On upright screens the figures hang in the air between the text and the robot. */
 const hung: Stand = { hangs: true, wide: 0.86, high: 0.125, far: 5 };
 /** How much of the screen's height such a figure gets when the text ends at `text`. */
@@ -371,6 +371,8 @@ export type Screen = {
   aspect: number;
   /** Where the text starts, seen from the middle: -1 is the left edge of the screen. */
   edge: number;
+  /** Where it ends on the right in the scenes, on wide screens. */
+  column: number;
   /** Where the text of a section ends, 1 to -1 from top to bottom. */
   texts: Partial<Record<ShotName, number>>;
   /** Where the page shows the robot at the start, as a square picture of ROBOT.high metres. */

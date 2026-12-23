@@ -55,6 +55,8 @@ export class Row {
   private material = new MeshBasicNodeMaterial({ transparent: true });
   private high = uniformArray(new Array<number>(COUNT).fill(0), "float");
   private lit = uniform(0);
+  /** To the left of this it is dark, because the text stands there. */
+  private from = uniform(-99);
 
   constructor() {
     const level = this.high.element(instanceIndex) as unknown as ReturnType<
@@ -72,7 +74,10 @@ export class Row {
       positionLocal.y.mul(level.add(0.012)),
       positionLocal.z,
     );
-    const far = abs(positionLocal.x).mul(-0.13).exp();
+    const far = abs(positionLocal.x)
+      .mul(-0.13)
+      .exp()
+      .mul(smoothstep(this.from, this.from.add(1.7), positionLocal.x));
     this.material.colorNode = lamp().mul(
       level.mul(0.75).add(0.1).mul(far).mul(this.lit),
     );
@@ -84,6 +89,16 @@ export class Row {
 
   private x(i: number) {
     return (i - (COUNT - 1) / 2) * APART;
+  }
+
+  /** `side` is where on the screen the text ends, seen by a camera like `lens`. */
+  clear(
+    side: number,
+    shot: { side: number },
+    { back, tan }: { back: number; tan: number },
+    aspect: number,
+  ) {
+    this.from.value = (side - shot.side) * tan * aspect * (back + BACK);
   }
 
   /** `loud` is its voice right now, `sound` and `doubt` say which of the two the row shows, 0 to 1. */
@@ -136,7 +151,7 @@ export class Row {
   }
 }
 
-/** How many people talk to it at once: eight rows of eight. */
+/** How many people talk to it at once: eight times eight. */
 export const SIDE = 8;
 const BARS = 7;
 
@@ -176,12 +191,27 @@ export class Crowd {
     mesh.frustumCulled = false;
   }
 
-  /** Stands them around the robot, `wide` and `deep` metres apart, so that `middle` is where most of them can be seen. */
-  place(wide: number, deep: number, middle: { x: number; z: number }) {
-    const spots = Array.from({ length: SIDE * SIDE }, (_, i) => ({
-      x: middle.x + ((i % SIDE) - (SIDE - 1) / 2) * wide,
-      z: middle.z + (Math.floor(i / SIDE) - (SIDE - 1) / 2) * deep,
-    })).sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z));
+  /**
+   * Stands them in rows around the robot, `wide` and `deep` metres apart. The rows are longer than needed: of all the
+   * places that are `free`, the ones closest to `middle` are taken.
+   */
+  place(
+    wide: number,
+    deep: number,
+    middle: { x: number; z: number },
+    free: (x: number, z: number) => boolean,
+  ) {
+    const ROW = SIDE * 3;
+    const near = ({ x, z }: { x: number; z: number }) =>
+      Math.hypot((x - middle.x) / 1.5, z - middle.z);
+    const spots = Array.from({ length: ROW * ROW }, (_, i) => ({
+      x: ((i % ROW) - (ROW - 1) / 2) * wide,
+      z: middle.z + (Math.floor(i / ROW) - (ROW - 1) / 2) * deep,
+    }))
+      .filter(({ x, z }) => free(x, z))
+      .sort((a, b) => near(a) - near(b))
+      .slice(0, SIDE * SIDE)
+      .sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z));
     const at = new Matrix4();
     const size = new Vector3(1, 1, 1);
     spots.forEach(({ x, z }, one) => {

@@ -65,7 +65,7 @@ export class World {
   private pipeline: RenderPipeline;
   private plain: RenderPipeline;
   private shot: Shot | null = null;
-  private page = { w: 1, h: 1 };
+  private page = { w: 1, h: 1, edge: -1, column: -1 };
   /** Without the glow around bright things, for slower devices. */
   simple = false;
   /** 0 a dark room, 1 fully lit. */
@@ -132,7 +132,8 @@ export class World {
   }
 
   size(w: number, h: number, ratio: number, screen: Screen) {
-    this.page = { w, h };
+    const { tall, edge, column } = screen;
+    this.page = { w, h, edge, column: tall ? -9 : column };
     MARKS.forEach((mark, i) => {
       if (!this.figures.all[i]) return;
       const shot = take(mark.shot, 1, screen);
@@ -148,17 +149,34 @@ export class World {
     });
     this.gates.size(lens(take("work", 0, screen)).back);
     this.paper.tall = screen.tall;
-    if (screen.tall) this.crowd.place(0.86, 1.5, { x: 0, z: -3.2 });
-    else this.crowd.place(1.62, 1.7, { x: -1.7, z: -4.35 });
+    this.gather(screen);
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.shot = null;
   }
 
+  /** Where everyone stands who talks to it: all around, but neither behind nor in front of the giant figure. */
+  private gather(screen: Screen) {
+    const eye = lens(take("run", 1, screen)).eye[2];
+    const { group, wide } = this.figures.all[
+      MARKS.findIndex(({ shot }) => shot === "run")
+    ] ?? { group: null, wide: 0 };
+    const free = (x: number, z: number) => {
+      if (Math.hypot(x, z) < 0.95 || z > eye - 4) return false;
+      if (!group || screen.tall) return true;
+      const half = (group.scale.x * wide) / 2 + 0.5;
+      const there = (x * (eye - group.position.z)) / (eye - z);
+      return there > group.position.x + half;
+    };
+    if (screen.tall) this.crowd.place(0.86, 1.4, { x: 0, z: -3.2 }, free);
+    else this.crowd.place(1.2, 1.5, { x: -0.4, z: -4.2 }, free);
+  }
+
   aim(shot: Shot, lean?: { x: number; y: number }) {
     const { camera, page } = this;
-    const { eye, look } = lens(shot, lean);
+    const view = lens(shot, lean);
+    const { eye, look } = view;
     camera.fov = shot.fov;
     camera.position.set(...eye);
     camera.lookAt(...look);
@@ -179,6 +197,10 @@ export class World {
       const k = Math.min(1, Math.max(0, (near - 0.72) / 0.2));
       figure.goal = k * k * (3 - 2 * k);
     });
+    const aspect = page.w / page.h;
+    const { edge, column } = page;
+    this.figures.align({ ...view, y: look[1], aspect, side: shot.side, edge });
+    this.row.clear(column, shot, view, aspect);
     this.covers.aim(shot);
     this.gates.aim(shot);
     this.shot = shot;
@@ -202,8 +224,8 @@ export class World {
     // A frame lights up the front of the robot first, then its head, then its back.
     const gate = this.gates.near(shot);
     if (gate.power > power) {
-      spill.position.set(-0.5, GATE.high - 0.25, gate.z);
-      spill.intensity = gate.power * 13;
+      spill.position.set(-GATE.wide / 2, GATE.high - 0.6, gate.z);
+      spill.intensity = gate.power * 10;
     }
     this.row.step(dt, this.sound, shot, this.sure);
     this.crowd.step(dt, shot.crowd);

@@ -46,6 +46,7 @@ const inPage = <T extends HTMLElement>(what: string) =>
 /** Measures the page: `.shell` is the column all text stands in. */
 function screenOf(w: number, h: number): Screen {
   const [shell] = inPage("main .shell");
+  const [text] = inPage(".scene-text");
   const left = shell
     ? shell.getBoundingClientRect().left +
       Number.parseFloat(getComputedStyle(shell).paddingLeft)
@@ -54,6 +55,7 @@ function screenOf(w: number, h: number): Screen {
     tall: w / h < 0.9,
     aspect: w / h,
     edge: (left / w) * 2 - 1,
+    column: text ? (text.getBoundingClientRect().right / w) * 2 - 1 : -1,
     // Once a section has settled, its text ends this far down the screen. Some air and the label belong to it.
     texts: Object.fromEntries(
       inPage("[data-shot] [data-text]").map((text) => {
@@ -107,6 +109,7 @@ export class Stage {
     tall: false,
     aspect: 1.6,
     edge: -0.93,
+    column: -1,
     texts: {},
     robot: null,
     over: null,

@@ -29,6 +29,7 @@ const desk: Screen = {
   tall: false,
   aspect: 1.6,
   edge: -0.89,
+  column: -0.11,
   texts: { voice: -0.4, lips: 0, page: -0.1, doubt: -0.3, run: 0, lost: 0.2 },
   robot: { high: 5.4, side: 0.44, up: 0 },
   over: 0.4,
@@ -39,6 +40,7 @@ const phone: Screen = {
   tall: true,
   aspect: 0.46,
   edge: -0.88,
+  column: 0.88,
   texts: {
     voice: -0.1,
     lips: 0.2,
