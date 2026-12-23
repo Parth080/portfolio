@@ -233,7 +233,7 @@ export class Paper {
     const t = this.time.value;
     group.position.set(
       (tall ? 0.02 : -1.12) - away * 0.5,
-      (tall ? 1.5 : 2.5) - away * 1.5 + Math.sin(t * 0.9) * 0.018,
+      (tall ? 1.98 : 2.5) - away * 1.5 + Math.sin(t * 0.9) * 0.018,
       tall ? 1.7 : 1.5,
     );
     group.rotation.set(
