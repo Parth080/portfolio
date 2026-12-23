@@ -126,7 +126,7 @@ export class Row {
       const late = Math.round((Math.abs(x) / SPEED) * RATE);
       const voice =
         (this.heard[Math.min(HISTORY - 1, late)] *
-          1.55 *
+          2.5 *
           Math.exp(-Math.abs(x) / 9)) /
         1;
       array[i] = (voice * sound + this.guess(i, x) * doubt) / total;
