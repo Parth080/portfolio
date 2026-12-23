@@ -31,6 +31,7 @@ import {
 } from "../../src/studio/shapes";
 import { ROBOT, type Shot, type ShotName, take } from "../../src/studio/shots";
 import { createSkins, type Skin } from "../../src/studio/skins";
+import { mouthAt, saying, speech, waveAt } from "../../src/studio/speech";
 import { World } from "../../src/studio/world";
 
 type Study = {
@@ -216,6 +217,9 @@ type Pose = {
   lit: boolean;
   change?: Partial<Shot>;
   say?: string;
+  /** In the middle of the first line of a script, so many seconds after it began. */
+  speaks?: { script: "read" | "sync"; at: number };
+  unsure?: boolean;
   wave?: boolean;
   /** How long it has been awake: enough for everything that swings to come to rest, and between two blinks. */
   seconds?: number;
@@ -229,10 +233,15 @@ async function robot({
   lit,
   change,
   say = "",
+  speaks,
+  unsure,
   wave,
   seconds = 2.1,
   wall = 0,
 }: Pose) {
+  // The signs and the document are printed as soon as the room opens.
+  const fonts = await document.fonts.load('600 66px "Mona Sans"');
+  if (fonts.length === 0) throw new Error("Mona Sans could not be loaded");
   const world = await World.open(canvas, false, {
     figures: [],
     dates: [],
@@ -255,8 +264,6 @@ async function robot({
   world.act.awake = lit ? 1 : 0;
   world.act.look = lit ? { x: -0.1, y: 0 } : null;
   if (wave) world.act.wave(9);
-  const fonts = await document.fonts.load('600 66px "Mona Sans"');
-  if (fonts.length === 0) throw new Error("Mona Sans could not be loaded");
   world.robot.face.screen.show(say);
   world.aim({ ...take(shot, 1, screen), side: 0, up: 0, mark: 0, ...change });
   await world.prepare();
@@ -264,11 +271,27 @@ async function robot({
   // three.js makes the names of its objects with the same function.
   const { random } = Math;
   Math.random = () => 0.5;
-  const steps = lit ? Math.round(seconds * 60) : 1;
-  for (let i = 0; i < steps; i++) world.step(1 / 60);
+  const steps = lit ? Math.round(Math.max(seconds, speaks?.at ?? 0) * 60) : 1;
+  if (unsure) world.act.unsure = 1;
+  for (let i = 0; i < steps; i++) {
+    if (speaks) {
+      const { said } = speech.lines[speaks.script][0];
+      const at = speaks.at - (steps - 1 - i) / 60;
+      const k = at / saying(said).seconds;
+      const { track } = world.robot.face;
+      track.say(said);
+      track.step(at, change?.track ?? take(shot, 1, screen).track);
+      world.act.says = mouthAt(said, k);
+      world.sound = waveAt(said, k);
+    }
+    world.step(1 / 60);
+  }
   Math.random = random;
   glow.value = lit ? wall : wall * 0.25;
   for (let i = 0; i < 4; i++) {
+    // Its lamps are where they were last drawn, so the light that comes from them needs another look.
+    world.step(0);
+    glow.value = lit ? wall : wall * 0.25;
     world.draw();
     await settle();
   }

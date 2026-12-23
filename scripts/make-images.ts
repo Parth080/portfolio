@@ -14,6 +14,7 @@ import { type Browser, chromium } from "@playwright/test";
 import sharp from "sharp";
 import { createServer } from "vite";
 import { profile } from "../src/content/profile.ts";
+import { found } from "../src/studio/document.ts";
 
 type Studio = {
   studies: string[];
@@ -27,6 +28,8 @@ type Pose = {
   lit: boolean;
   change?: Record<string, number>;
   say?: string;
+  speaks?: { script: "read" | "sync"; at: number };
+  unsure?: boolean;
   wave?: boolean;
   seconds?: number;
   wall?: number;
@@ -79,27 +82,36 @@ async function shoot(
 const robots: Record<string, Pose> = {
   dark: { shot: "hello", lit: false },
   lit: { shot: "hello", lit: true },
-  clone: { shot: "clone", lit: true, change: { high: 3.5, arms: -1 } },
-  lips: { shot: "lips", lit: true, change: { high: 3.3, y: 2.5, arms: -1 } },
-  read: {
-    shot: "read",
+  voice: {
+    shot: "voice",
     lit: true,
-    change: { high: 3.7, y: 2.85, arms: -1 },
-    say: "$49.99",
+    change: { high: 3.7, y: 1.55 },
+    speaks: { script: "read", at: 3.1 },
   },
-  test: {
-    shot: "test",
+  lips: {
+    shot: "lips",
     lit: true,
-    change: { high: 5.2, y: 2.15, arms: -1 },
-    say: "Testing",
-    // Its eyes sweep the room. By now they point to where the text is.
-    seconds: 5.3,
+    change: { high: 3.3, y: 2.5 },
+    speaks: { script: "sync", at: 1.25 },
+  },
+  page: {
+    shot: "page",
+    lit: true,
+    change: { high: 4.9, y: 2.42, scan: 0.62 },
+    say: found.findLast(({ at }) => at < 0.62)?.say,
+  },
+  doubt: {
+    shot: "doubt",
+    lit: true,
+    change: { high: 5.3, y: 2.2 },
+    say: "I don’t know",
+    unsure: true,
   },
   run: {
     shot: "run",
     lit: true,
-    change: { high: 5.4 },
-    say: "Live",
+    change: { high: 5.9 },
+    say: "64 live",
     wave: true,
   },
 };
