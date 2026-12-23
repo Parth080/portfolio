@@ -12,6 +12,7 @@ import {
 import { placeholders } from "@/db/placeholders";
 import { boxes, found, line, PRINT, reached } from "./document";
 import lines from "./lines.json";
+import { Pace } from "./pace";
 import {
   type Built,
   between,
@@ -59,6 +60,59 @@ const phone: Screen = {
   walk: true,
 };
 const screens = { desk, phone };
+
+describe("the pace", () => {
+  /** A device that shows `most` frames a second and needs `work` seconds for one at full quality. */
+  const run = (pace: Pace, most: number, work: number, seconds = 60) => {
+    const steps = new Set([pace.step]);
+    let changes = 0;
+    for (let t = 0; t < seconds; ) {
+      const needs = work * [1, 0.5, 0.25, 0.14][pace.step];
+      // Screens only show a frame when their next turn comes.
+      const frame = Math.ceil((needs * most) / 1.0001) / most;
+      t += frame;
+      if (pace.frame(frame)) changes++;
+      steps.add(pace.step);
+    }
+    return { step: pace.step, changes, lightest: Math.max(...steps) };
+  };
+
+  it("leaves everything as it is where it is fast", () => {
+    for (const most of [60, 90, 120, 144])
+      expect(run(new Pace(3), most, 0.004)).toEqual({
+        step: 0,
+        changes: 0,
+        lightest: 0,
+      });
+  });
+
+  it("gives the pixels back where a screen saves power, after trying once", () => {
+    for (const most of [30, 40])
+      expect(run(new Pace(3), most, 0.008)).toEqual({
+        step: 0,
+        changes: 2,
+        lightest: 1,
+      });
+  });
+
+  it("draws less where the device is slow, as far as that helps", () => {
+    expect(run(new Pace(3), 60, 0.03).step).toBe(1);
+    expect(run(new Pace(3), 60, 0.06).step).toBe(2);
+    expect(run(new Pace(3), 60, 0.11).step).toBe(3);
+  });
+
+  it("still reacts when it gets slow later on a screen that saves power", () => {
+    const pace = new Pace(3);
+    expect(run(pace, 30, 0.01).step).toBe(0);
+    expect(run(pace, 30, 0.06).step).toBe(1);
+  });
+
+  it("doesn't count the time on another tab", () => {
+    const pace = new Pace(3);
+    for (let i = 0; i < 600; i++) pace.frame(i % 5 ? 1 / 60 : 0.4);
+    expect(pace.step).toBe(0);
+  });
+});
 
 describe("the story", () => {
   it("has a shot, a figure and a picture for every scene, in the same order", () => {

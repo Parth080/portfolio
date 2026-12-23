@@ -1,4 +1,5 @@
 import { found } from "./document";
+import { Pace } from "./pace";
 import {
   blend,
   ease,
@@ -33,6 +34,8 @@ const THINK = 1.5;
 const ANSWER = 2.6;
 /** The most pixels worth drawing: beyond this it looks the same and only gets slower. */
 const PIXELS = 3_200_000;
+/** Pixels per point at most, for every step of the pace. From the third one on there is no glow either. */
+const SHARP = [2, 1.4, 1, 0.75];
 /** How long the robot takes to wake up. */
 const WAKE = 1.7;
 
@@ -134,7 +137,7 @@ export class Stage {
   private lean = { x: 0, y: 0 };
   private off = new AbortController();
   private sizes = new ResizeObserver(() => this.measure());
-  private pace = { frames: 0, total: 0, since: 0, step: 0 };
+  private pace = new Pace(SHARP.length - 1);
   /** Seconds since the 3D scene appeared, and since the current line came up. */
   private up = 0;
   private spoken = 0;
@@ -255,7 +258,7 @@ export class Stage {
         ? inPage<HTMLImageElement>(".carousel [data-cover] img")
         : [],
     );
-    const most = [2, 1.4, 1, 0.75][this.pace.step];
+    const most = SHARP[this.pace.step];
     this.world.size(
       w,
       h,
@@ -351,7 +354,7 @@ export class Stage {
     world.step(dt);
     world.draw();
     speech.tell("frame", world.placed);
-    this.watchPace(raw);
+    if (this.pace.frame(raw)) this.measure();
   };
 
   /** Keeps up with the scrolling, a little behind it. */
@@ -539,23 +542,6 @@ export class Stage {
     else if (at && (name === "work" || name === "tools")) act.look = box(at);
     else if (name === "lips") act.look = { x: -0.06, y: 0 };
     else act.look = null;
-  }
-
-  /** If frames keep arriving late, draw fewer pixels, then leave out the glow. */
-  private watchPace(raw: number) {
-    const { pace } = this;
-    pace.since += raw;
-    if (pace.step > 2 || pace.since < 2.5 || raw > 0.25) return;
-    pace.frames++;
-    pace.total += raw;
-    if (pace.frames < 50) return;
-    if (pace.total / pace.frames > 0.024) {
-      pace.step++;
-      pace.since = 1;
-      this.measure();
-    }
-    pace.frames = 0;
-    pace.total = 0;
   }
 
   close() {
