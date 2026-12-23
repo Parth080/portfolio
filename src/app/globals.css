@@ -484,6 +484,7 @@
 .scene-did {
   max-width: 32rem;
   margin-top: 0.95em;
+  text-wrap: balance;
   font-size: min(
     clamp(1.0625rem, 0.95rem + 0.5vw, 1.4375rem),
     max(1.0625rem, 2.5svh)
@@ -646,6 +647,9 @@
   }
   @variant upright {
     display: none;
+    @media (min-width: 44rem) and (min-height: 60rem) {
+      display: flex;
+    }
   }
   @variant calm {
     display: flex;
@@ -687,6 +691,9 @@
   line-height: 1.42;
   @variant upright {
     display: none;
+    @media (min-width: 44rem) and (min-height: 60rem) {
+      display: grid;
+    }
   }
   @variant calm {
     display: grid;
