@@ -846,7 +846,7 @@
     flex-wrap: wrap;
     gap: 0 1.6em;
     margin-top: 1em;
-    & a {
+    & .career-link {
       position: relative;
       padding-block: 0.65rem;
       color: var(--color-muted);
@@ -872,7 +872,7 @@
     @media (max-width: 59.99rem) {
       gap: 0.5rem;
       margin-top: 0.3rem;
-      & a {
+      & .career-link {
         width: 1.75rem;
         height: 2rem;
         padding: 0;

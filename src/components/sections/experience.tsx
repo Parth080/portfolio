@@ -52,7 +52,7 @@ export function Experience() {
         </ol>
         <nav className="career-index" aria-label="Places">
           {places.map(({ id, company, short }) => (
-            <a key={id} href={`#${id}`} data-along="">
+            <a key={id} href={`#${id}`} data-along="" className="career-link">
               <span>{short ?? company}</span>
             </a>
           ))}
