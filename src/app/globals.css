@@ -503,7 +503,7 @@
     position: absolute;
     top: 0;
     left: 0;
-    max-width: min(38vw, 30rem);
+    max-width: min(38vw, 35rem);
     padding-bottom: 0.7em;
     visibility: hidden;
     will-change: transform;

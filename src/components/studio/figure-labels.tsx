@@ -20,9 +20,10 @@ export function FigureLabels() {
         style.visibility = shown ? "visible" : "hidden";
         if (!shown) return;
         // The figure stands in the room, its label on a page that may still be scrolling into place.
-        const slip = view.getBoundingClientRect().top;
+        const from = view.getBoundingClientRect();
+        const [x, y] = [left - from.left, top - from.top];
         style.opacity = String(Math.min(1, power * 1.2));
-        style.transform = `translate(${left.toFixed(1)}px, ${(top - slip).toFixed(1)}px) translateY(-100%)`;
+        style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translateY(-100%)`;
       });
     });
     return () => {
