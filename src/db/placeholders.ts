@@ -87,7 +87,7 @@ export const placeholders: NewProject[] = entries.map(
     body,
     cover: `/covers/${cover}.webp`,
     coverAlt,
-    repoUrl: "https://github.com/Parth0124",
+    repoUrl: "https://github.com/Parth080",
     stack: ["Lorem", "Ipsum", "Dolor"],
     results,
     status: "published",
