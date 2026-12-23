@@ -235,6 +235,7 @@ async function robot({
 }: Pose) {
   const world = await World.open(canvas, false, {
     figures: [],
+    dates: [],
     font: "Mona Sans",
   });
   const [w, h] = [innerWidth, innerHeight];
@@ -242,10 +243,11 @@ async function robot({
     tall: false,
     aspect: w / h,
     edge: -1,
-    texts: [],
+    texts: {},
     robot: { high: ROBOT.high, side: 0, up: 0 },
     over: null,
     ring: false,
+    walk: false,
   };
   world.size(w, h, devicePixelRatio, screen);
   world.power = lit ? 1 : 0;

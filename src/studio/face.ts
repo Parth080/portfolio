@@ -29,9 +29,13 @@ import { LAMP } from "./skins";
 
 const lamp = () => color(new Color(LAMP));
 
-/** An iris of light. `at` moves it about behind the lens, `open` is the lid, `scan` sends a line across. */
+/**
+ * An iris of light. `at` moves it about behind the lens, `open` is how far both lids are apart, `calm` lowers the
+ * upper one, `scan` sends a line across.
+ */
 export function createEye() {
   const [lit, open, scan] = [uniform(1), uniform(1), uniform(0)];
+  const calm = uniform(1);
   const at = uniform(new Color(0, 0, 0));
   const RADIUS = 0.196;
   const p = uv().sub(0.5).mul(2);
@@ -41,7 +45,12 @@ export function createEye() {
   const disc = smoothstep(0.5, 0.46, r);
   const middle = mix(1, 0.72, smoothstep(0.5, 0.1, r));
   const rim = smoothstep(0.045, 0.02, abs(r.sub(0.63)));
-  const lid = smoothstep(0.05, -0.02, abs(from.y).sub(open.mul(0.72)));
+  const upper = open
+    .mul(mix(0.72, 0.36, calm))
+    .add(from.x.mul(from.x).mul(-0.1));
+  const lid = smoothstep(0.05, -0.02, from.y.sub(upper)).mul(
+    smoothstep(0.05, -0.02, from.y.negate().sub(open.mul(0.72))),
+  );
   const line = smoothstep(0.09, 0, abs(p.y.sub(scan)));
   const edge = smoothstep(1, 0.93, length(p));
   const glow = disc
@@ -58,7 +67,7 @@ export function createEye() {
     .mul(edge)
     .add(vec3(0.003, 0.0035, 0.005));
   const mesh = new Mesh(new CircleGeometry(RADIUS, 48), material);
-  return { mesh, lit, open, scan, at };
+  return { mesh, lit, open, calm, scan, at };
 }
 
 /** A mouth drawn with one line of light: a smile at rest, and as open as the voice is loud. */
@@ -74,7 +83,7 @@ export function createMouth() {
   // At rest the line hangs a little lower in the middle.
   const half = wide.mul(0.165);
   const sag = smile.mul(oneMinus(clamp(abs(p.x).div(half), 0, 1).pow(2)));
-  const q = vec2(p.x, p.y.add(sag.mul(0.03)).sub(smile.mul(0.012)));
+  const q = vec2(p.x, p.y.add(sag.mul(0.02)).sub(smile.mul(0.008)));
   const tall = open.mul(0.066);
   const corner = min(tall, half);
   const d = abs(q).sub(vec2(half, tall)).add(corner);

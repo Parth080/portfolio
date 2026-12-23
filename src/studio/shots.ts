@@ -26,12 +26,24 @@ export type Shot = Built & {
   turn: number;
   /** Which giant figure is lit, see MARKS. Halfway between two there is none. */
   mark: number;
-  /** 0 to 1: the lamps in its eyes sweep the room, the project covers stand around it, and a veil over it all. */
-  beam: number;
+  /** 0 to 1: the row of lights behind it follows its voice, or shows how sure it is of an answer. */
+  sound: number;
+  doubt: number;
+  /** 0 to 1: the recording that runs across its face while it speaks. */
+  track: number;
+  /** 0 to 1: a document in front of it, and how far down that it has read. */
+  paper: number;
+  scan: number;
+  /** 0 to 1: how many of the voices on the floor around it are live. */
+  crowd: number;
+  /** 0 to 1: the frames of light it walks through, and which one it stands in, counted from 0. */
+  gates: number;
+  walk: number;
+  /** 0 to 1: the project covers stand around it. Then which of them is in front, counted from 0. */
   ring: number;
-  dim: number;
-  /** Which project cover is in front, counted from 0. */
   cover: number;
+  /** 0 to 1: a veil over it all. */
+  dim: number;
   /** 1 where the robot stands behind something on the page and moves along with it. */
   behind: number;
 };
@@ -45,15 +57,6 @@ const whole: Built = {
   arms: 1,
   legs: 1,
 };
-const loose: Built = {
-  head: 0,
-  voice: 0,
-  mouth: 0,
-  screen: 0,
-  eyes: 0,
-  arms: 0,
-  legs: 0,
-};
 const gone: Built = {
   head: -1,
   voice: -1,
@@ -61,7 +64,7 @@ const gone: Built = {
   screen: -1,
   eyes: -1,
   arms: -1,
-  legs: 0,
+  legs: -1,
 };
 const first: Shot = {
   ...whole,
@@ -73,10 +76,17 @@ const first: Shot = {
   up: 0,
   turn: -20,
   mark: 0,
-  beam: 0,
+  sound: 0,
+  doubt: 0,
+  track: 0,
+  paper: 0,
+  scan: 0,
+  crowd: 0,
+  gates: 0,
+  walk: 0,
   ring: 0,
-  dim: 0,
   cover: 0,
+  dim: 0,
   behind: 0,
 };
 
@@ -93,128 +103,154 @@ type Take = {
 const takes = {
   /** Where the page shows the robot in the dark, see `Screen.robot`. */
   hello: { wide: { from: {} } },
-  clone: {
+  /** Speech: the speaker goes in, and what it says travels along the horizon. */
+  voice: {
     wide: {
       from: {
-        ...loose,
-        screen: -1,
-        high: 3.7,
+        ...gone,
+        voice: 0,
+        high: 3.9,
         y: 1.5,
-        side: 0.4,
-        turn: -14,
+        side: 0.42,
+        turn: -12,
         pitch: 6,
         mark: 0.7,
+        sound: 0,
       },
-      to: { voice: 1, high: 3.2, turn: -26, mark: 1 },
+      to: { voice: 1, high: 3.4, turn: -26, mark: 1, sound: 1 },
     },
     tall: {
       from: { ...upright, ...gone, voice: 0, turn: 14 },
       to: { turn: -14 },
-      fit: { top: 3.05, low: 0.5, wide: 2.5 },
+      fit: { top: 3.05, low: 0.7, wide: 2.5 },
     },
   },
+  /** Lip-sync: a recording runs across its face, and the mouth follows. */
   lips: {
     wide: {
       from: {
-        ...loose,
-        screen: -1,
-        eyes: -1,
+        ...gone,
         voice: 1,
         head: 1,
-        high: 3.3,
-        y: 2.62,
-        side: 0.44,
+        mouth: 0,
+        high: 3.4,
+        y: 2.6,
+        side: 0.45,
         turn: -4,
-        pitch: 6,
+        pitch: 5,
         mark: 1.7,
+        track: 0,
       },
-      to: { mouth: 1, high: 2.8, turn: -20, mark: 2 },
+      to: { mouth: 1, high: 3, turn: -16, mark: 2, track: 1 },
     },
     tall: {
       from: { ...upright, ...gone, voice: 1, head: 1, mouth: 0 },
-      to: { turn: -12 },
+      to: { turn: -8 },
       fit: { top: 4.35, low: 1.9, wide: 2.6 },
     },
   },
-  read: {
+  /** Documents: its lamps read a page from top to bottom. */
+  page: {
     wide: {
       from: {
-        ...loose,
-        eyes: -1,
+        ...gone,
         voice: 1,
         head: 1,
         mouth: 1,
-        high: 4.1,
-        y: 2.95,
-        side: 0.42,
-        turn: -40,
-        pitch: 9,
+        screen: 0,
+        eyes: 0,
+        high: 4.5,
+        y: 2.62,
+        side: 0.46,
+        turn: -8,
+        pitch: 7,
         mark: 2.7,
       },
-      to: { screen: 1, high: 3.5, turn: -26, mark: 3 },
+      to: {
+        screen: 1,
+        eyes: 1,
+        high: 4.7,
+        y: 2.45,
+        turn: -20,
+        mark: 3,
+        paper: 1,
+        scan: 1,
+      },
     },
     tall: {
-      from: { ...upright, ...gone, voice: 1, head: 1, mouth: 1, screen: 0 },
-      to: { turn: -14 },
-      fit: { top: 5, low: 2.5, wide: 2.5 },
+      from: {
+        ...upright,
+        ...gone,
+        voice: 1,
+        head: 1,
+        mouth: 1,
+        screen: 0,
+        eyes: 0,
+      },
+      to: { turn: -10 },
+      fit: { top: 5, low: 0.9, wide: 2.9 },
     },
   },
-  test: {
+  /** Research: how sure it is of an answer, and what it does when it isn't. */
+  doubt: {
     wide: {
       from: {
         ...whole,
-        eyes: 0,
         arms: 0,
-        legs: 0,
-        high: 3.8,
-        y: 2.6,
-        side: 0.42,
-        turn: -8,
-        pitch: 9,
-        mark: 3.7,
-        beam: 0,
-      },
-      to: {
-        eyes: 1,
-        high: 4.8,
+        legs: -1,
+        high: 4.9,
         y: 2.3,
-        turn: -26,
-        pitch: 13,
-        mark: 4,
-        beam: 1,
+        side: 0.46,
+        turn: -10,
+        pitch: 6,
+        mark: 3.7,
+        doubt: 0,
       },
+      to: { arms: 1, high: 5, y: 2.25, turn: -18, mark: 4, doubt: 1 },
     },
     tall: {
-      from: { ...upright, y: 2.3, arms: -1 },
-      fit: { top: 5.05, low: 1.2, wide: 3 },
+      from: { ...upright, arms: 0, legs: -1 },
+      fit: { top: 5, low: 1, wide: 3.3 },
     },
   },
+  /** In production: it stands, and every light around it is someone talking to it. */
   run: {
     wide: {
       from: {
         ...whole,
-        arms: 0,
         legs: 0,
-        high: 6,
+        high: 6.1,
         y: 1.9,
-        side: 0.46,
+        side: 0.48,
         turn: -34,
-        pitch: 5,
+        pitch: 7,
         mark: 4.7,
+        crowd: 0,
       },
-      to: { arms: 1, legs: 1, high: 6.1, y: 1.95, turn: -22, mark: 5 },
+      to: { legs: 1, high: 6.5, y: 1.95, turn: -20, mark: 5, crowd: 1 },
     },
     tall: {
       from: upright,
       fit: { top: 4.3, low: -0.5, wide: 3.2 },
     },
   },
+  /** Where I built it: it walks through one frame of light per job. */
   work: {
     wide: {
-      from: { high: 5.2, y: 2.1, side: 0.66, turn: -46, pitch: 2, mark: 6 },
-      to: { high: 4.6, y: 2.3, turn: -52 },
+      from: {
+        high: 6.3,
+        y: 2.28,
+        side: 0.5,
+        turn: -16,
+        pitch: 1,
+        mark: 6,
+        gates: 1,
+      },
     },
-    tall: { from: { ...upright, dim: 0.88 } },
+    tall: {
+      from: { ...upright, turn: -6 },
+      fit: { top: 4.75, low: -0.4, wide: 3.5 },
+    },
   },
   projects: {
     wide: {
@@ -233,8 +269,8 @@ const takes = {
   },
   tools: {
     wide: {
-      from: { high: 3.4, y: 3, side: 0.5, turn: -28, pitch: 3, mark: 8 },
-      to: { high: 3.1, turn: -22 },
+      from: { high: 3.5, y: 3, side: 0.6, turn: -28, pitch: 3, mark: 8 },
+      to: { high: 3.2, turn: -22 },
     },
     tall: { from: { ...upright, up: -0.2, dim: 0.88 } },
   },
@@ -271,9 +307,11 @@ const takes = {
   },
 } satisfies Record<string, { wide: Take; tall?: Take }>;
 
-/** How far the robot reaches to the side, in metres: its head, and with its arms on. */
+/** How far things reach to the left of the robot's middle, in metres: its head, its arms, and the page it reads. */
 const HEAD = 1.12;
 const ARMS = 1.46;
+const SHRUG = 1.75;
+const PAPER = 1.9;
 /** On upright screens the figures hang in the air between the text and the robot. */
 const hung: Stand = { hangs: true, wide: 0.86, high: 0.125, far: 5 };
 /** How much of the screen's height such a figure gets when the text ends at `text`. */
@@ -288,8 +326,8 @@ export const MARKS: {
 }[] = [
   {
     mark: 1,
-    shot: "clone",
-    wide: { wide: 0.4, high: 0.32, far: 6, beside: HEAD },
+    shot: "voice",
+    wide: { wide: 0.4, high: 0.32, far: 5, beside: HEAD },
     tall: hung,
   },
   {
@@ -300,20 +338,20 @@ export const MARKS: {
   },
   {
     mark: 3,
-    shot: "read",
-    wide: { wide: 0.42, high: 0.3, far: 7, beside: HEAD },
+    shot: "page",
+    wide: { wide: 0.42, high: 0.3, far: 5, beside: PAPER },
     tall: hung,
   },
   {
     mark: 4,
-    shot: "test",
-    wide: { wide: 0.42, high: 0.3, far: 4, beside: HEAD },
+    shot: "doubt",
+    wide: { wide: 0.42, high: 0.3, far: 4, beside: SHRUG },
     tall: hung,
   },
   {
     mark: 5,
     shot: "run",
-    wide: { wide: 0.5, high: 0.3, far: 2.5, beside: ARMS },
+    wide: { wide: 0.5, high: 0.3, far: 2.6, beside: ARMS },
     tall: hung,
   },
   {
@@ -333,14 +371,15 @@ export type Screen = {
   aspect: number;
   /** Where the text starts, seen from the middle: -1 is the left edge of the screen. */
   edge: number;
-  /** Where the text of a scene ends, 1 to -1 from top to bottom, in the order of MARKS. */
-  texts: readonly number[];
+  /** Where the text of a section ends, 1 to -1 from top to bottom. */
+  texts: Partial<Record<ShotName, number>>;
   /** Where the page shows the robot at the start, as a square picture of ROBOT.high metres. */
   robot: { high: number; side: number; up: number } | null;
   /** How much of the screen's height is free above what the robot stands behind. */
   over: number | null;
-  /** Whether there is room for the project covers to stand around the robot. */
+  /** Whether there is room for the project covers to stand around the robot, and for it to walk past the jobs. */
   ring: boolean;
+  walk: boolean;
 };
 
 /** What the picture of the robot in the dark shows: public/studio, made by scripts/make-images.ts. */
@@ -349,6 +388,9 @@ export const ROBOT = { high: 5.2, y: 1.94 };
 /** When the covers stand around the robot instead of in a list. Has to match the media query around `.carousel` in globals.css. */
 export const RING =
   "(min-width: 60rem) and (min-height: 34.01rem) and (min-aspect-ratio: 9/10) and (prefers-reduced-motion: no-preference)";
+/** When it walks through the jobs one by one instead of next to a list. Has to match the variant `walk` in globals.css. */
+export const WALK =
+  "(min-width: 60rem) and (min-height: 36rem) and (min-aspect-ratio: 9/10) and (prefers-reduced-motion: no-preference), (max-aspect-ratio: 9/10) and (min-height: 44rem) and (prefers-reduced-motion: no-preference)";
 /**
  * When pictures stand in for the 3D scene: less motion wished for, or a window too low for scenes that fill the screen,
  * like a phone held sideways. Has to match the variants `lively` and `calm` in globals.css.
@@ -359,10 +401,27 @@ export const STILL =
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 /** Slow at both ends. */
 export const ease = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
-/** What comes together in a scene: the parts, and the figure that lights up with them. */
-const together = [...Object.keys(whole), "mark"];
+/**
+ * Which stretch of a scene each thing happens in, from 0 to 1. The part a scene is about and its figure come
+ * together first. Whatever isn't here takes the whole scene.
+ */
+const FIRST = [0.04, 0.44] as const;
+/** When the document is read. The page uses it too, to show what has been found. */
+export const SCAN = [0.38, 0.86] as const;
+const timing: Partial<Record<keyof Shot, readonly [number, number]>> = {
+  ...Object.fromEntries(Object.keys(whole).map((part) => [part, FIRST])),
+  mark: FIRST,
+  sound: [0.16, 0.5],
+  track: [0.3, 0.48],
+  paper: [0.1, 0.36],
+  scan: SCAN,
+  doubt: [0.3, 0.5],
+  crowd: [0.26, 0.86],
+};
+/** These follow the scrolling as it is, without starting and stopping softly. */
+const plain = ["scan", "crowd"];
 
-/** A shot `k` of the way through, from 0 to 1. `count` is how many covers there are to go through. */
+/** A shot `k` of the way through, from 0 to 1. `count` is how many covers or frames there are to go through. */
 export function take(
   name: ShotName,
   k: number,
@@ -376,21 +435,28 @@ export function take(
   if (screen.tall)
     for (const key of ["high", "y", "side", "up"] as const)
       to[key] = tall?.to?.[key] ?? from[key];
-  // The part a scene is about clicks into place in the first half of it.
-  const shot = blend(from, to, k, ease(clamp((k - 0.04) / 0.4)));
+  const shot = { ...from };
+  for (const key of Object.keys(from) as (keyof Shot)[]) {
+    const [a, b] = timing[key] ?? [0, 1];
+    const t = clamp((k - a) / (b - a));
+    const soft = key in timing && !plain.includes(key);
+    shot[key] = from[key] + (to[key] - from[key]) * (soft ? ease(t) : t);
+  }
   if (name === "hello" && screen.robot)
     return { ...shot, ...screen.robot, y: ROBOT.y };
+  if (name === "work" && !screen.walk) return { ...shot, gates: 0, dim: 0.9 };
   if (screen.tall && tall?.fit) {
     const { top, low, wide } = tall.fit;
-    const text = screen.texts[MARKS.findIndex((m) => m.shot === name)] ?? 0;
+    const text = screen.texts[name] ?? 0;
     // Whatever the text and the figure leave.
-    const ceiling = text - hanging(text) * 2 - 0.045;
+    const figure = MARKS.some((m) => m.shot === name) ? hanging(text) : 0;
+    const ceiling = text - figure * 2 - 0.045;
     const room = Math.max(0.3, ceiling + 0.98);
     shot.high =
       Math.max((2 * (top - low)) / room, wide / screen.aspect) *
       (1.08 - 0.08 * k);
     shot.up = ceiling - (2 * (top - shot.y - lift(shot))) / shot.high;
-    return shot;
+    return onward(name, shot, k, count);
   }
   // Narrow windows see less to the left and right, so the camera steps back.
   const narrow = 1.6 / screen.aspect;
@@ -403,21 +469,34 @@ export function take(
   // Without that room, lists run across the whole screen, and the robot stands behind them.
   if (!screen.tall && !screen.ring && (name === "projects" || name === "tools"))
     shot.dim = 0.9;
-  if (name === "projects" && screen.ring) {
-    const along = k * Math.max(0, count - 1);
-    const i = Math.floor(along);
-    shot.cover = i + ease(clamp((along - i - 0.18) / 0.64));
-  }
+  if (name === "projects" && !screen.ring) return shot;
+  return onward(name, shot, k, count);
+}
+
+/** Sections with several stops: the camera rests at each of them and moves on in between. */
+function onward(name: ShotName, shot: Shot, k: number, count: number) {
+  const along = k * Math.max(0, count - 1);
+  const i = Math.floor(along);
+  const at = i + ease(clamp((along - i - 0.18) / 0.64));
+  if (name === "projects") shot.cover = at;
+  if (name === "work") shot.walk = at;
   return shot;
 }
 
-export function blend(a: Shot, b: Shot, t: number, built = t): Shot {
-  return Object.fromEntries(
-    Object.entries(a).map(([key, from]) => {
-      const to = b[key as keyof Shot];
-      return [key, from + (to - from) * (together.includes(key) ? built : t)];
-    }),
-  ) as Shot;
+/** Where these are only counts while they can be seen, so they stay put while they come and go. */
+const shownBy: Partial<Record<keyof Shot, keyof Shot>> = {
+  walk: "gates",
+  cover: "ring",
+  scan: "paper",
+};
+export function blend(a: Shot, b: Shot, t: number): Shot {
+  const mixed = { ...a };
+  for (const key of Object.keys(a) as (keyof Shot)[]) {
+    const shown = shownBy[key];
+    const k = shown && a[shown] < 0.002 ? 1 : shown && b[shown] < 0.002 ? 0 : t;
+    mixed[key] = a[key] + (b[key] - a[key]) * k;
+  }
+  return mixed;
 }
 
 /** The stretch of scrolling during which one section fills the screen. */
@@ -454,7 +533,7 @@ export const stationAt = (y: number, stations: Station[], screen: number) =>
   stations.findLast((s) => s.from - screen / 2 <= y) ?? stations[0];
 
 /** How far the body floats while it has no legs to stand on. */
-export const lift = ({ legs }: Shot) => (1 - legs) * 0.75;
+export const lift = ({ legs }: Shot) => (1 - Math.max(0, legs)) * 0.75;
 
 /** The camera for a shot, `lean` radians to the side and up. */
 export function lens(shot: Shot, lean = { x: 0, y: 0 }) {

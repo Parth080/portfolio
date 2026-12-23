@@ -15,6 +15,7 @@ import {
 } from "three/tsl";
 import {
   NeutralToneMapping,
+  type Object3D,
   PerspectiveCamera,
   PointLight,
   RenderPipeline,
@@ -23,18 +24,22 @@ import {
   WebGPURenderer,
 } from "three/webgpu";
 import { Act } from "./act";
-import { Beams } from "./beams";
 import { Covers } from "./covers";
 import { Figures } from "./figures";
+import { GATE, Gates } from "./gates";
 import { createLight, type Light } from "./light";
+import { Paper } from "./paper";
 import { buildRobot, type Robot } from "./robot";
 import { createFloor, glow, glowAt, wall } from "./room";
 import { lens, MARKS, type Screen, type Shot, take } from "./shots";
 import { createSkins, LAMP, type Skins } from "./skins";
+import { Crowd, Row } from "./voices";
 
 export type Words = {
   /** The giant figures, one for each entry in MARKS. */
   figures: readonly string[];
+  /** What stands over the frames of light, one for each place in the career. */
+  dates: readonly string[];
   /** The typeface on the robot's display. */
   font: string;
 };
@@ -50,8 +55,11 @@ export class World {
   private skins: Skins = createSkins();
   private light: Light;
   private floor: ReturnType<typeof createFloor>;
-  private beams: Beams;
-  /** The light the giant figures throw on the robot's back. */
+  private row = new Row();
+  private crowd = new Crowd();
+  readonly paper: Paper;
+  private gates: Gates;
+  /** The light that the giant figures and the frames throw on the robot. */
   private spill = new PointLight(LAMP, 0, 0, 1.6);
   private dim = uniform(0);
   private pipeline: RenderPipeline;
@@ -62,6 +70,9 @@ export class World {
   simple = false;
   /** 0 a dark room, 1 fully lit. */
   power = 1;
+  /** The sound of its voice right now, and how sure it is of its answer, both 0 to 1. */
+  sound = 0;
+  sure = 0;
 
   static async open(canvas: HTMLCanvasElement, small: boolean, words: Words) {
     const renderer = new WebGPURenderer({ canvas, antialias: true });
@@ -73,7 +84,7 @@ export class World {
     readonly renderer: WebGPURenderer,
     readonly canvas: HTMLCanvasElement,
     small: boolean,
-    { figures, font }: Words,
+    { figures, dates, font }: Words,
   ) {
     const { scene, camera } = this;
     renderer.toneMapping = NeutralToneMapping;
@@ -84,12 +95,18 @@ export class World {
     this.robot = buildRobot(this.skins, font);
     this.act = new Act(this.robot);
     this.figures = new Figures(figures);
-    this.beams = new Beams(this.robot.face.eyes.map(({ mesh }) => mesh));
+    this.paper = new Paper(font, this.robot.face.eyes.length);
+    this.gates = new Gates(this.skins, dates, font);
     scene.add(
       this.floor.mesh,
       ...this.robot.parts.map(({ object }) => object),
       this.figures.group,
       this.covers.group,
+      this.row.mesh,
+      this.crowd.mesh,
+      this.paper.group,
+      ...this.paper.beams,
+      this.gates.group,
       this.spill,
     );
 
@@ -126,9 +143,13 @@ export class World {
         side: shot.side,
         up: shot.up,
         edge: screen.edge,
-        text: screen.texts[i] ?? 0,
+        text: screen.texts[mark.shot] ?? 0,
       });
     });
+    this.gates.size(lens(take("work", 0, screen)).back);
+    this.paper.tall = screen.tall;
+    if (screen.tall) this.crowd.place(0.86, 1.5, { x: 0, z: -3.2 });
+    else this.crowd.place(1.62, 1.7, { x: -1.7, z: -4.35 });
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
@@ -159,13 +180,15 @@ export class World {
       figure.goal = k * k * (3 - 2 * k);
     });
     this.covers.aim(shot);
+    this.gates.aim(shot);
     this.shot = shot;
   }
 
   /** Moves everything on by `dt` seconds. */
   step(dt: number) {
-    if (!this.shot) return;
-    this.act.step(dt, this.shot);
+    const { shot, spill, robot, act } = this;
+    if (!shot) return;
+    act.step(dt, shot);
     let [power, x, y, z] = [0, 0, 0, 0];
     for (const figure of this.figures.all) {
       figure.step(dt);
@@ -174,17 +197,36 @@ export class World {
       const { position, scale } = figure.group;
       [x, y, z] = [position.x, position.y + scale.x / 2, position.z + 0.6];
     }
-    this.spill.position.set(x * 0.8, y, z);
-    this.spill.intensity = power * 7;
-    this.beams.step(dt, this.shot.beam * this.act.awake);
+    spill.position.set(x * 0.8, y, z);
+    spill.intensity = power * 7;
+    // A frame lights up the front of the robot first, then its head, then its back.
+    const gate = this.gates.near(shot);
+    if (gate.power > power) {
+      spill.position.set(-0.5, GATE.high - 0.25, gate.z);
+      spill.intensity = gate.power * 13;
+    }
+    this.row.step(dt, this.sound, shot, this.sure);
+    this.crowd.step(dt, shot.crowd);
+    this.paper.step(
+      dt,
+      shot,
+      robot.face.eyes.map(({ mesh }) => mesh),
+      act.awake > 0.9 && shot.eyes > 0.98,
+    );
     this.light.power(0.12 + 0.88 * this.power);
     glow.value = 0.25 + 0.75 * this.power;
   }
 
-  /** Where the project covers are on the page right now. */
+  /** Where things the page has to line up with are right now. */
   get placed() {
     const { shot, camera, page } = this;
-    return shot ? this.covers.placed(shot, camera, page.w, page.h) : [];
+    if (!shot) return { covers: [], posts: [], marks: [], walk: 0 };
+    return {
+      walk: shot.walk,
+      marks: this.figures.placed(camera, page.w, page.h),
+      covers: this.covers.placed(shot, camera, page.w, page.h),
+      posts: this.gates.placed(shot, camera, page.w, page.h),
+    };
   }
 
   private at = new Vector3();
@@ -195,12 +237,24 @@ export class World {
       .project(this.camera);
     return { x, y };
   }
+  /** Which way something in the room is from its head, in radians to the right and up. */
+  toward(spot: Vector3) {
+    const { x, y, z } = this.at
+      .setFromMatrixPosition(this.robot.head.matrixWorld)
+      .sub(spot)
+      .negate();
+    return { x: Math.atan2(x, z), y: Math.atan2(y, Math.hypot(x, z)) };
+  }
 
   /** Builds every shader ahead of time, so nothing stalls the first time it appears. */
   async prepare() {
-    const hidden = this.figures.all.map(({ group }) => group);
-    for (const group of hidden) group.visible = true;
+    const hidden: Object3D[] = [];
+    this.scene.traverse((thing) => {
+      if (!thing.visible) hidden.push(thing);
+    });
+    for (const thing of hidden) thing.visible = true;
     await this.renderer.compileAsync(this.scene, this.camera);
+    for (const thing of hidden) thing.visible = false;
   }
   draw() {
     (this.simple ? this.plain : this.pipeline).render();
@@ -208,7 +262,10 @@ export class World {
 
   dispose() {
     this.figures.dispose();
-    this.beams.dispose();
+    this.row.dispose();
+    this.crowd.dispose();
+    this.paper.dispose();
+    this.gates.dispose();
     this.covers.dispose();
     this.floor.dispose();
     this.light.dispose();
@@ -216,7 +273,8 @@ export class World {
       const { geometry } = o as { geometry?: { dispose(): void } };
       geometry?.dispose();
     });
-    const { eyes, mouth, screen } = this.robot.face;
+    const { eyes, mouth, screen, track } = this.robot.face;
+    track.dispose();
     for (const { mesh } of [...eyes, mouth, screen])
       (mesh.material as { dispose(): void }).dispose();
     screen.print.dispose();

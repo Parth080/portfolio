@@ -1,8 +1,16 @@
 import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { roles, skills, story } from "@/content/profile";
+import {
+  education,
+  fields,
+  findings,
+  profile,
+  roles,
+  skills,
+  story,
+} from "@/content/profile";
 import { placeholders } from "@/db/placeholders";
-import levels from "./levels.json";
+import { boxes, found, line, PRINT, reached } from "./document";
 import lines from "./lines.json";
 import {
   type Built,
@@ -15,24 +23,34 @@ import {
   stationAt,
   take,
 } from "./shots";
+import { mouthAt, REST, saying, speech, waveAt } from "./speech";
 
 const desk: Screen = {
   tall: false,
   aspect: 1.6,
   edge: -0.89,
-  texts: [0.18, 0.18, -0.27, 0.18, 0.11, 0.2],
+  texts: { voice: -0.4, lips: 0, page: -0.1, doubt: -0.3, run: 0, lost: 0.2 },
   robot: { high: 5.4, side: 0.44, up: 0 },
   over: 0.4,
   ring: true,
+  walk: true,
 };
 const phone: Screen = {
   tall: true,
   aspect: 0.46,
   edge: -0.88,
-  texts: [0.26, 0.26, -0.09, 0.31, 0.26, 0.3],
+  texts: {
+    voice: -0.1,
+    lips: 0.2,
+    page: 0.2,
+    doubt: 0.2,
+    run: 0.2,
+    work: -0.2,
+  },
   robot: { high: 11, side: 0, up: -0.35 },
   over: 0.2,
   ring: false,
+  walk: true,
 };
 const screens = { desk, phone };
 
@@ -68,17 +86,82 @@ describe("the story", () => {
   });
 
   it("is in English only", () => {
-    const words = JSON.stringify([lines, story, roles, skills, placeholders]);
+    const words = JSON.stringify([
+      ...[lines, profile, story, fields, findings],
+      ...[roles, education, skills, placeholders],
+    ]);
     // Latin letters, digits and punctuation.
     expect(words).not.toMatch(/[^ -\u024f\u2010-\u2027\u2190-\u21ff]/);
     expect(words).not.toContain("₹");
   });
 
-  it("has loudness for every line it says", () => {
-    for (const script of ["hello", "read"] as const) {
-      expect(levels[script]).toHaveLength(lines[script].length);
-      for (const one of levels[script])
-        expect(Math.max(...one)).toBeGreaterThan(90);
+  it("has a place of its own on the page for every job", () => {
+    const ids = [...roles, education].map(({ id }) => id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const { since, did } of [...roles, education]) {
+      expect(since).toMatch(/20\d\d$/);
+      expect(did.length).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe("speaking", () => {
+  const said = [speech.lines.hello, speech.lines.read, speech.lines.sync]
+    .flat()
+    .map((one) => one.said);
+
+  it("reads out every number in words", () => {
+    for (const { written, said } of speech.lines.read) {
+      expect(written).toMatch(/\d/);
+      expect(said).not.toMatch(/\d/);
+    }
+  });
+
+  it("takes a natural amount of time, and is loud enough to see", () => {
+    for (const text of said) {
+      const { seconds, words } = saying(text);
+      expect(seconds, text).toBeGreaterThan(0.7);
+      expect(seconds, text).toBeLessThan(6);
+      expect(words.map(({ word }) => word)).toEqual(text.split(" "));
+      const heard = Array.from({ length: 200 }, (_, i) =>
+        waveAt(text, i / 200),
+      );
+      expect(Math.max(...heard), text).toBeGreaterThan(0.6);
+      expect(Math.min(...heard), text).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it("closes its lips for m, b and p, opens them for vowels, and rests in between", () => {
+    const at = (text: string, letter: string) => {
+      const { mouths } = saying(text);
+      return mouthAt(text, mouths[text.indexOf(letter)].at).open;
+    };
+    for (const letter of ["m", "b", "p"])
+      expect(at(`a${letter}a`, letter)).toBeLessThan(0.05);
+    expect(at("mam", "a")).toBeGreaterThan(0.8);
+    expect(mouthAt("anything", -0.1)).toBe(REST);
+    expect(mouthAt("anything", 1)).toBe(REST);
+  });
+});
+
+describe("the document", () => {
+  it("is found from top to bottom, before the reading ends", () => {
+    const order = found.map(({ at }) => at);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(order.at(-1)).toBeLessThan(1);
+    // The reading line starts above the page and ends below it.
+    expect(line(0)).toBeLessThan(0);
+    expect(line(1)).toBeGreaterThan(1);
+  });
+
+  it("fits on the page, and says the same as the text next to it", () => {
+    for (const [x, y, w, h] of Object.values(boxes)) {
+      expect(x + w).toBeLessThan(PRINT.wide);
+      expect(y + h).toBeLessThan(PRINT.high);
+    }
+    for (const { value, from } of fields) {
+      const short = found.find(({ at }) => at === reached(from));
+      expect(value.startsWith(short?.say ?? "?"), value).toBe(true);
     }
   });
 });
@@ -86,18 +169,18 @@ describe("the story", () => {
 describe("the camera", () => {
   const stations: Station[] = [
     { name: "hello", from: 0, to: 0 },
-    { name: "clone", from: 900, to: 2070 },
+    { name: "voice", from: 900, to: 2070 },
     { name: "lips", from: 2970, to: 4140 },
-    { name: "work", from: 5040, to: 5900 },
-    { name: "projects", from: 6800, to: 10700, count: 6 },
-    { name: "tools", from: 11600, to: 11600 },
-    { name: "contact", from: 12500, to: 12500 },
+    { name: "work", from: 5040, to: 8640, count: 6 },
+    { name: "projects", from: 9540, to: 13440, count: 6 },
+    { name: "tools", from: 14340, to: 14340 },
+    { name: "contact", from: 15240, to: 15240 },
   ];
 
   it("never jumps while the page scrolls", () => {
     for (const [name, screen] of Object.entries(screens)) {
       let last = shotAt(0, stations, screen);
-      for (let y = 4; y <= 12500; y += 4) {
+      for (let y = 4; y <= 15240; y += 4) {
         const now = shotAt(y, stations, screen);
         const [a, b] = [lens(last).eye, lens(now).eye];
         const at = `${name} at ${y}`;
@@ -112,7 +195,7 @@ describe("the camera", () => {
 
   it("stays above the floor", () => {
     for (const screen of Object.values(screens))
-      for (let y = 0; y <= 12500; y += 50)
+      for (let y = 0; y <= 15240; y += 50)
         for (const lean of [-0.03, 0, 0.03])
           expect(
             lens(shotAt(y, stations, screen), { x: 0, y: lean }).eye[1],
@@ -121,17 +204,21 @@ describe("the camera", () => {
 
   it("knows which section is on screen", () => {
     expect(stationAt(0, stations, 900).name).toBe("hello");
-    expect(stationAt(1300, stations, 900).name).toBe("clone");
+    expect(stationAt(1300, stations, 900).name).toBe("voice");
     expect(stationAt(99999, stations, 900).name).toBe("contact");
   });
 
-  it("rests with each project in front, however many there are", () => {
-    for (const count of [2, 3, 6])
-      for (let i = 0; i < count; i++) {
-        const at = (k: number) => take("projects", k, desk, count).cover;
-        expect(at(i / (count - 1))).toBeCloseTo(i);
-        if (i < count - 1) expect(at((i + 0.1) / (count - 1))).toBeCloseTo(i);
-      }
+  it("rests with each project in front and in each frame of light, however many there are", () => {
+    for (const [name, key] of [
+      ["projects", "cover"],
+      ["work", "walk"],
+    ] as const)
+      for (const count of [2, 3, 6])
+        for (let i = 0; i < count; i++) {
+          const at = (k: number) => take(name, k, desk, count)[key];
+          expect(at(i / (count - 1))).toBeCloseTo(i);
+          if (i < count - 1) expect(at((i + 0.1) / (count - 1))).toBeCloseTo(i);
+        }
     expect(take("projects", 0, desk, 1).cover).toBe(0);
     expect(take("projects", 0.5, phone, 6).cover).toBe(0);
   });

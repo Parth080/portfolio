@@ -12,6 +12,8 @@ import {
   Group,
   Mesh,
   MeshBasicNodeMaterial,
+  type PerspectiveCamera,
+  Vector3,
 } from "three/webgpu";
 import digits from "./digits.json";
 import { extrude, outlines } from "./shapes";
@@ -19,7 +21,7 @@ import { hanging } from "./shots";
 
 /** How a figure stands in the picture: how much room it has, and how far behind the robot it is. */
 export type Stand = {
-  /** Hangs in the middle, right under the text. Otherwise it stands on the floor, starting where the text starts. */
+  /** Hangs in the air, right under the text. Otherwise it stands on the floor. Both start where the text starts. */
   hangs?: boolean;
   /** The most it may take of the picture's width, and of its height. */
   wide: number;
@@ -28,6 +30,8 @@ export type Stand = {
   /** Ends before the robot, which reaches this many metres to the side. */
   beside?: number;
 };
+/** Where the upper left corner of a figure is on the page, in pixels, and how brightly it is lit. */
+export type Mark = { left: number; top: number; power: number };
 /** The closest a figure may stand behind the robot, and the lowest its foot may be in the picture, -1 to 1. */
 const NEAREST = 1.6;
 const LOWEST = -0.86;
@@ -186,13 +190,25 @@ export class Figures {
       size = Math.max(0.05, stand.hangs ? wish : Math.min(wish, top));
       foot = stand.hangs ? top - size : 0;
       const left = (at.edge - at.side) * half * at.aspect;
-      group.position.set(
-        stand.hangs ? -at.side * half * at.aspect : left + (size * wide) / 2,
-        foot,
-        -far,
-      );
+      group.position.set(left + (size * wide) / 2, foot, -far);
     }
     group.scale.setScalar(size);
+  }
+
+  private corner = new Vector3();
+  /** Where they are on a page of `w` by `h`. */
+  placed(camera: PerspectiveCamera, w: number, h: number): Mark[] {
+    return this.all.map(({ group, wide, power }) => {
+      const { position, scale } = group;
+      const { x, y } = this.corner
+        .set(
+          position.x - (scale.x * wide) / 2,
+          position.y + scale.y,
+          position.z + scale.z * DEPTH,
+        )
+        .project(camera);
+      return { left: ((x + 1) / 2) * w, top: ((1 - y) / 2) * h, power };
+    });
   }
 
   dispose() {

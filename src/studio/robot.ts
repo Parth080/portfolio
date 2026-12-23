@@ -18,8 +18,12 @@ import {
   type V3,
 } from "./shapes";
 import type { Skins } from "./skins";
+import { createTrack } from "./track";
 
 const Q = Math.PI / 2;
+
+/** Where the recording runs across its face: how wide, how high, and how far up. */
+const TRACK = { wide: 1.5, high: 0.375, y: 0.17 };
 
 export type PartName =
   | "torso"
@@ -49,8 +53,9 @@ export type Part = {
   data: { lit: number };
 };
 
-/** Room between the ground and the hips. */
+/** Room between the ground and the hips, and where those are, seen from the middle of the body. */
 export const LEG = 0.72;
+export const HIP = -0.71;
 /** Where the eyes and the mouth sit on the face. */
 const EYE = { x: 0.43, y: 0.1 };
 const MOUTH = -0.27;
@@ -70,6 +75,18 @@ export function buildRobot(skins: Skins, font: string) {
   head.position.y = 0.7;
   neck.add(head);
   const [face, chest] = [bulge(...HEAD), bulge(...TORSO)];
+  const track = createTrack(
+    pane(
+      TRACK.wide,
+      TRACK.high,
+      8,
+      (x, y) => face(x, y + TRACK.y),
+      0.032,
+      8,
+      64,
+    ),
+    font,
+  );
 
   const parts: Part[] = [];
   const add = (
@@ -162,7 +179,10 @@ export function buildRobot(skins: Skins, font: string) {
         turn: [0, Q, 0],
       });
     }
-    add("head", head, [0, 0, 0], m.build(skins, data), data, {
+    const object = m.build(skins, data);
+    track.mesh.position.y = TRACK.y;
+    object.add(track.mesh);
+    add("head", head, [0, 0, 0], object, data, {
       away: [0, 0.62, 0],
       tilt: [0.06, 0, 0],
     });
@@ -379,7 +399,7 @@ export function buildRobot(skins: Skins, font: string) {
   });
 
   // ---- Legs
-  for (const side of [-1, 1] as const) {
+  const legs = ([-1, 1] as const).map((side) => {
     const data = { lit: 0 };
     const m = new Model()
       .add("graphite", ball(0.17))
@@ -389,15 +409,16 @@ export function buildRobot(skins: Skins, font: string) {
       .add("graphite", pebble(0.64, 0.13, 0.98, 3.4, 26), {
         at: [0, -0.65, 0.1],
       });
-    add(
+    const hip = add(
       side < 0 ? "legL" : "legR",
       body,
-      [0.37 * side, -0.71, 0],
+      [0.37 * side, HIP, 0],
       m.build(skins, data),
       data,
       { away: [0.2 * side, -0.5, 0.1], tilt: [0.15, 0.3 * side, 0.1 * side] },
     );
-  }
+    return { side, hip };
+  });
 
   return {
     root,
@@ -405,8 +426,8 @@ export function buildRobot(skins: Skins, font: string) {
     neck,
     head,
     parts,
-    joints: { antennaTip, membrane, arms },
-    face: { eyes, mouth, screen },
+    joints: { antennaTip, membrane, arms, legs },
+    face: { eyes, mouth, screen, track },
   };
 }
 export type Robot = ReturnType<typeof buildRobot>;

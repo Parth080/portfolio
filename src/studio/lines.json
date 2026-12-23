@@ -1,42 +1,23 @@
 {
-  "hello": [
-    {
-      "text": "Hi, I’m Parth."
-    },
-    {
-      "text": "I build AI that speaks."
-    },
-    {
-      "text": "Nice to meet you."
-    },
-    {
-      "text": "Scroll down, I’ll show you."
-    }
-  ],
+  "hello": ["Hello", "[LLMs|el el ems]", "Speech", "Video", "Agents"],
   "read": [
-    {
-      "written": "$49.99",
-      "text": "forty-nine dollars and ninety-nine cents"
-    },
-    {
-      "written": "Dr. Lee",
-      "text": "Doctor Lee"
-    },
-    {
-      "written": "3.5 km",
-      "text": "three point five kilometers"
-    },
-    {
-      "written": "7:45 PM",
-      "text": "seven forty-five p.m."
-    },
-    {
-      "written": "Dec 24",
-      "text": "December twenty-fourth"
-    },
-    {
-      "written": "98.6 °F",
-      "text": "ninety-eight point six degrees Fahrenheit"
-    }
+    "In [1984|nineteen eighty four] they sold [1984|one thousand nine hundred eighty four] units.",
+    "Around [3m|three million] people live here.",
+    "You need a [3m|three meter] cable.",
+    "[Dr.|Doctor] Lee lives at [12|twelve] Lee [Dr.|Drive] in Austin.",
+    "They raised [$12M|twelve million dollars] last year.",
+    "She is [5'11\"|five feet eleven inches] and weighs [68 kg|sixty eight kilograms].",
+    "Her temperature is [98.6 °F|ninety eight point six degrees Fahrenheit]."
+  ],
+  "sync": [
+    "My lips meet on every beat.",
+    "Forty milliseconds of sound, one frame of face.",
+    "Open for vowels, closed for plosives."
+  ],
+  "ask": [
+    "[Next week’s lottery?|]",
+    "[7 × 8?|56]",
+    "[What am I thinking?|]",
+    "[Capital of Peru?|Lima]"
   ]
 }

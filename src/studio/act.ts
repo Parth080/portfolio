@@ -1,6 +1,10 @@
 import { Euler, Quaternion, Vector3 } from "three/webgpu";
-import { LEG, type PartName, type Robot } from "./robot";
+import { HIP, LEG, type PartName, type Robot } from "./robot";
 import { type Built, lift, type Shot } from "./shots";
+import { type Mouth, REST } from "./speech";
+
+/** Steps it takes from one frame of light to the next. An even number, so that it always arrives on both feet. */
+const STEPS = 6;
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const RAD = Math.PI / 180;
@@ -48,10 +52,11 @@ export class Act {
   awake = 0;
   /** What it looks at, in radians to the right and up from straight ahead of the camera. Null: whatever it likes. */
   look: { x: number; y: number } | null = null;
-  /** How loud its voice is right now, 0 to 1. */
-  loud = 0;
-  /** Its mouth and its eyes. */
+  /** What its mouth and its voice are doing, see speech.ts. */
+  says: Mouth = REST;
   smile = 1;
+  /** 1 while it doesn't know the answer. */
+  unsure = 0;
   private time = 0;
   private yaw = new Spring(0, 70, 13);
   private nod = new Spring(0.34, 70, 13);
@@ -59,6 +64,9 @@ export class Act {
   private jolt = new Spring(0, 260, 13);
   private whip = new Spring(0, 130, 5);
   private raised = new Spring(0, 60, 11);
+  private shrug = new Spring(0, 80, 14);
+  private pace = new Spring(0, 40, 12);
+  private walked = 0;
   private waving = 0;
   private lid = { next: 2.4, shut: 0 };
   private idle = { x: 0, y: 0, next: 0 };
@@ -81,17 +89,33 @@ export class Act {
     const { robot, time } = this;
     const { joints, face } = robot;
     const up = this.awake;
+    const { loud } = this.says;
+
+    // ---- Walking: how far it has come says where its feet are, how fast it goes says how big its steps are
+    const went = shot.gates > 0.05 ? Math.abs(shot.walk - this.walked) : 0;
+    this.walked = shot.walk;
+    const pace = this.pace.to(clamp((went / Math.max(dt, 0.001)) * 2.2), dt);
+    const stride = shot.walk * STEPS * Math.PI;
+    const swing = Math.sin(stride) * pace;
+    for (const { side, hip } of joints.legs) {
+      hip.rotation.x = -swing * side * 0.46;
+      hip.position.y = HIP + clamp(Math.cos(stride) * side) * pace * 0.13;
+      hip.position.z = swing * side * 0.12;
+    }
 
     // ---- Standing, breathing, hopping
-    const floating = 1 - shot.legs;
+    const floating = 1 - Math.max(0, shot.legs);
     const hop = Math.max(-0.05, this.hop.to(0, dt));
     robot.root.position.y =
       lift(shot) + hop + floating * Math.sin(time * 1.1) * 0.05;
     robot.root.rotation.y =
       shot.turn * RAD + Math.sin(time * 0.6) * 0.025 * up * (1 + floating);
-    robot.body.position.y = LEG + 0.7 + Math.sin(time * 1.9) * 0.009 * up;
-    robot.body.rotation.x = this.jolt.to(0, dt) * 0.05;
-    robot.body.rotation.z = Math.sin(time * 0.95) * 0.008 * up;
+    robot.body.position.y =
+      LEG + 0.7 + Math.sin(time * 1.9) * 0.009 * up - Math.abs(swing) * 0.05;
+    robot.body.rotation.x = this.jolt.to(0, dt) * 0.05 + pace * 0.03;
+    robot.body.rotation.y = swing * 0.09;
+    robot.body.rotation.z =
+      Math.sin(time * 0.95) * 0.008 * up - Math.cos(stride) * pace * 0.035;
 
     // ---- Looking
     this.idle.next -= dt;
@@ -102,12 +126,7 @@ export class Act {
         next: 1.6 + Math.random() * 2.6,
       };
     }
-    const sweep = shot.beam * up;
-    const at = this.look ?? this.idle;
-    const goal = {
-      x: at.x * (1 - sweep) + Math.sin(time * 0.8) * 0.62 * sweep,
-      y: at.y * (1 - sweep) + (Math.sin(time * 1.7) * 0.07 - 0.16) * sweep,
-    };
+    const goal = this.look ?? this.idle;
     const wish = clamp(goal.x - robot.root.rotation.y, -1.05, 1.05);
     const asleep = 0.34 * (1 - up);
     const yaw = this.yaw.to(wish * 0.8 * up, dt);
@@ -115,12 +134,13 @@ export class Act {
       clamp(-goal.y, -0.34, 0.4) * 0.75 * up + asleep,
       dt,
     );
+    const shrug = this.shrug.to(this.unsure * clamp(shot.arms), dt);
     robot.head.rotation.set(
-      nod + this.loud * 0.035,
-      yaw,
-      -yaw * 0.07 + Math.sin(time * 0.7) * 0.012 * up,
+      nod + loud * 0.03,
+      yaw - swing * 0.09,
+      -yaw * 0.07 + Math.sin(time * 0.7) * 0.012 * up - shrug * 0.12,
     );
-    robot.head.position.y = 0.7 - 0.035 * (1 - up) + this.loud * 0.008;
+    robot.head.position.y = 0.7 - 0.035 * (1 - up) + loud * 0.008;
 
     // ---- Eyes
     const eyeX = clamp((wish - yaw) * 0.55 + wish * 0.12, -0.22, 0.22);
@@ -136,15 +156,19 @@ export class Act {
     for (const eye of face.eyes) {
       eye.at.value.setRGB(eyeX, eyeY, 0);
       eye.open.value = Math.max(0.03, lids);
-      eye.scan.value = sweep > 0.02 ? Math.sin(time * 2.6) * 0.75 * sweep : 0;
+      eye.calm.value += (1 - this.unsure - eye.calm.value) * clamp(dt * 7);
     }
 
     // ---- Mouth and voice
-    const talk = this.loud * up;
+    const talk = loud * up;
     const { mouth } = face;
-    mouth.open.value += (talk ** 0.8 - mouth.open.value) * clamp(dt * 26);
-    mouth.wide.value = 1 - mouth.open.value * 0.32;
-    mouth.smile.value = this.smile * (1 - clamp(mouth.open.value * 3));
+    const soon = clamp(dt * 30);
+    mouth.open.value += (this.says.open * up - mouth.open.value) * soon;
+    mouth.wide.value += (this.says.wide - mouth.wide.value) * soon;
+    const still = loud < 0.001 && mouth.open.value < 0.03;
+    mouth.smile.value +=
+      ((still ? this.smile * (1 - shrug) : 0) - mouth.smile.value) *
+      clamp(dt * (still ? 4 : 20));
     joints.membrane.position.z =
       Math.sin(time * 88) * 0.014 * talk + talk * 0.022;
 
@@ -156,16 +180,22 @@ export class Act {
     const raised = this.raised.to(this.waving > 0 ? 1 : 0, dt);
     for (const { side, shoulder, elbow, claws } of joints.arms) {
       const lifted = side > 0 ? 0 : raised;
-      const swing = Math.sin(time * 0.95 + side) * 0.03 * up;
+      const idle = Math.sin(time * 0.95 + side) * 0.03 * up;
+      shoulder.position.y = 0.26 + shrug * 0.06;
       shoulder.rotation.set(
-        swing - 0.05 + hop * 0.5,
+        idle - 0.05 + hop * 0.5 + swing * side * 0.42 - shrug * 0.22,
         0,
-        side * (0.07 + clamp(hop * 1.4, 0, 0.9)) + side * lifted * 1.75,
+        side * (0.07 + clamp(hop * 1.4, 0, 0.9) + shrug * 0.24) +
+          side * lifted * 1.75,
       );
       elbow.rotation.set(
-        -0.16 * (1 - lifted) - Math.sin(time * 0.95 + side + 0.6) * 0.04 * up,
+        -0.16 * (1 - lifted) -
+          Math.sin(time * 0.95 + side + 0.6) * 0.04 * up -
+          pace * 0.3 -
+          shrug * 0.5,
         0,
-        side * lifted * (0.95 + Math.sin(time * 9.5) * 0.34),
+        side * lifted * (0.95 + Math.sin(time * 9.5) * 0.34) +
+          side * shrug * 1.5,
       );
       const grip = 0.12 + Math.sin(time * 0.8 + side) * 0.05 + lifted * 0.18;
       claws[0].rotation.z = -grip;
@@ -173,7 +203,7 @@ export class Act {
     }
 
     robot.root.updateMatrixWorld(true);
-    this.pose(shot, dt);
+    this.pose(shot, dt, loud);
   }
 
   private p = new Vector3();
@@ -182,7 +212,7 @@ export class Act {
   private e = new Euler();
 
   /** Puts every part where it belongs, or lets it hover nearby. */
-  private pose(shot: Shot, dt: number) {
+  private pose(shot: Shot, dt: number, loud: number) {
     const { p, q, s, e, time } = this;
     this.robot.parts.forEach((part, i) => {
       const { name, object, socket, away, tilt, screw, data } = part;
@@ -220,7 +250,7 @@ export class Act {
       const flash = Math.max(0, (this.flash.get(name) ?? 0) - dt / 0.7);
       this.flash.set(name, flash);
       const power = clamp((on - 0.9) / 0.1) * clamp((this.awake - 0.2) / 0.3);
-      const pulse = name === "voice" ? 0.62 + this.loud * 0.9 : 0.8;
+      const pulse = name === "voice" ? 0.62 + loud * 0.9 : 0.8;
       data.lit = power * (pulse + flash * 0.8);
       const { face } = this.robot;
       if (name === "mouth") face.mouth.lit.value = power * (1 + flash * 0.4);

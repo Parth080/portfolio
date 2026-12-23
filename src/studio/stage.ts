@@ -1,8 +1,8 @@
-import levels from "./levels.json";
+import { found } from "./document";
 import {
   blend,
+  ease,
   isShot,
-  MARKS,
   RING,
   ROBOT,
   type Screen,
@@ -12,13 +12,24 @@ import {
   shotAt,
   stationAt,
   take,
+  WALK,
 } from "./shots";
-import { SECONDS, speech } from "./speech";
+import { mouthAt, REST, saying, speech, waveAt } from "./speech";
+import { SIDE } from "./voices";
 import { type Words, World } from "./world";
 
 const INTERACTIVE = "a, button, input, textarea, select, label";
-/** Seconds between the end of one line and the start of the next. */
-const PAUSE = 2.4;
+/** What it says where, and how many seconds pass before and after each line. */
+const scripts: Partial<Record<ShotName, keyof typeof LOOK>> = {
+  hello: "hello",
+  voice: "read",
+  lips: "sync",
+};
+const LOOK = { hello: 0.1, read: 1.1, sync: 0.2 };
+const PAUSE = { hello: 0.85, read: 1.9, sync: 0.9 };
+/** How long it thinks about a question, and how long its answer stands. */
+const THINK = 1.5;
+const ANSWER = 2.6;
 /** The most pixels worth drawing: beyond this it looks the same and only gets slower. */
 const PIXELS = 3_200_000;
 /** How long the robot takes to wake up. */
@@ -43,16 +54,23 @@ function screenOf(w: number, h: number): Screen {
     tall: w / h < 0.9,
     aspect: w / h,
     edge: (left / w) * 2 - 1,
-    // Once a scene has settled, its text is this far down the screen. A little air belongs to it.
-    texts: MARKS.map(({ shot }) => {
-      const [text] = inPage(`[data-shot="${shot}"] .scene-text`);
-      if (!text) return 0;
-      const end = text.offsetTop + text.offsetHeight + Math.min(60, h * 0.05);
-      return 1 - (end / h) * 2;
-    }),
+    // Once a section has settled, its text ends this far down the screen. Some air and the label belong to it.
+    texts: Object.fromEntries(
+      inPage("[data-shot] [data-text]").map((text) => {
+        const section = text.closest<HTMLElement>("[data-shot]");
+        const label = section?.querySelector<HTMLElement>("[data-label]");
+        const end =
+          text.offsetTop +
+          text.offsetHeight +
+          Math.min(28, h * 0.03) +
+          (label?.offsetHeight ?? 0);
+        return [section?.dataset.shot, 1 - (end / h) * 2];
+      }),
+    ),
     robot: robotOf(w, h),
     over: overOf(h),
     ring: matchMedia(RING).matches,
+    walk: matchMedia(WALK).matches,
   };
 }
 
@@ -89,10 +107,11 @@ export class Stage {
     tall: false,
     aspect: 1.6,
     edge: -0.93,
-    texts: [],
+    texts: {},
     robot: null,
     over: null,
     ring: false,
+    walk: false,
   };
   private shot: Shot = take("hello", 0, this.screen);
   private behind: { top: number; middle: number } | null = null;
@@ -100,14 +119,22 @@ export class Stage {
   private last = 0;
   /** Counts down after a change of page, while the camera takes its time to get to the new one. */
   private journey = 0;
+  /** On its way straight to another part of the page, past everything in between. */
+  private flight: {
+    from: Shot;
+    y: number;
+    seconds: number;
+    t: number;
+  } | null = null;
   private pointer = { x: 0, y: 0, seen: -9999, inside: false };
   private lean = { x: 0, y: 0 };
   private off = new AbortController();
   private sizes = new ResizeObserver(() => this.measure());
   private pace = { frames: 0, total: 0, since: 0, step: 0 };
-  /** Seconds since the 3D scene appeared, and since the current line began. */
+  /** Seconds since the 3D scene appeared, and since the current line came up. */
   private up = 0;
-  private spoken = SECONDS + PAUSE - 0.7;
+  private spoken = 0;
+  private question = { index: 0, t: 0 };
   private place: ShotName | null = null;
   private typed = "";
   /** What it reads out from the page: the element, and seconds until the next one. */
@@ -168,6 +195,9 @@ export class Stage {
         this.typed = "Thank you";
         act.bounce();
         act.wave();
+      }),
+      speech.on("glide", (to) => {
+        this.flight = to && { ...to, from: this.standing(this.shot), t: 0 };
       }),
     ])
       signal.addEventListener("abort", off);
@@ -235,6 +265,7 @@ export class Stage {
   travel() {
     this.measure();
     this.journey = 1.6;
+    this.flight = null;
     this.typed = "";
     this.over = null;
     this.item = { at: null, next: 0 };
@@ -270,9 +301,9 @@ export class Stage {
   private touch(e: PointerEvent) {
     if (e.button || !this.hits(e)) return;
     const { act } = this.world;
-    act.bounce();
-    if (this.place === "hello" || this.place === "read") speech.next();
-    else act.wave(1.4);
+    act.bounce(0.7);
+    if (this.place && scripts[this.place]) speech.next();
+    else if (this.shot.arms > 0.99) act.wave(1.4);
   }
 
   private run() {
@@ -288,24 +319,23 @@ export class Stage {
     this.raf = requestAnimationFrame(this.tick);
     const raw = (now - this.last) / 1000;
     this.last = now;
-    if (this.solid.some((s) => s.from <= scrollY && s.to >= scrollY)) return;
+    const { flight } = this;
+    if (!flight && this.solid.some((s) => s.from <= scrollY && s.to >= scrollY))
+      return;
     const dt = Math.min(raw, 1 / 20);
     this.up += dt;
     world.power = clamp(this.up / 1.1) ** 1.5;
     world.act.awake = clamp((this.up - 0.35) / WAKE);
 
-    const { name } = stationAt(scrollY, this.stations, innerHeight);
+    const y = flight ? flight.y : scrollY;
+    const { name } = stationAt(y, this.stations, innerHeight);
     if (name !== this.place) this.arrive(name);
-    this.journey = Math.max(0, this.journey - dt);
-    const goal = shotAt(scrollY, this.stations, this.screen);
-    const hurry = this.journey > 0 ? 2.6 + (1.6 - this.journey) * 2 : 8;
-    // What nobody sees doesn't have to travel: the figures of scenes in between, and covers that aren't up.
-    if (Math.abs(goal.mark - this.shot.mark) > 1) this.shot.mark = goal.mark;
-    if (this.shot.ring < 0.02) this.shot.cover = goal.cover;
-    this.shot = blend(this.shot, goal, 1 - Math.exp(-dt * hurry));
+    const goal = shotAt(y, this.stations, this.screen);
+    if (flight) this.fly(flight, goal, dt);
+    else this.follow(goal, dt);
 
     this.talk(name, dt);
-    this.gaze(name, dt);
+    this.gaze(name);
     const k = 1 - Math.exp(-dt * 2.6);
     const { pointer, lean } = this;
     lean.x += ((pointer.inside ? pointer.x * 0.075 : 0) - lean.x) * k;
@@ -313,20 +343,47 @@ export class Stage {
     world.aim(this.standing(this.shot), lean);
     world.step(dt);
     world.draw();
-    speech.frame(world.placed);
+    speech.tell("frame", world.placed);
     this.watchPace(raw);
   };
 
+  /** Keeps up with the scrolling, a little behind it. */
+  private follow(goal: Shot, dt: number) {
+    this.journey = Math.max(0, this.journey - dt);
+    const hurry = this.journey > 0 ? 2.6 + (1.6 - this.journey) * 2 : 8;
+    // Figures of the scenes in between don't have to light up on the way.
+    if (Math.abs(goal.mark - this.shot.mark) > 1) this.shot.mark = goal.mark;
+    this.shot = blend(this.shot, goal, 1 - Math.exp(-dt * hurry));
+  }
+
+  /** Goes straight to where the page will be, whatever lies in between. */
+  private fly(flight: NonNullable<Stage["flight"]>, goal: Shot, dt: number) {
+    flight.t = Math.min(1, flight.t + dt / flight.seconds);
+    if (flight.t === 1) {
+      this.flight = null;
+      this.shot = goal;
+      if (this.place === "hello") this.world.act.wave(1.8);
+      return;
+    }
+    this.shot = blend(
+      flight.from,
+      this.standing(goal, flight.y),
+      ease(flight.t),
+    );
+    this.shot.mark = flight.t < 0.5 ? flight.from.mark : goal.mark;
+  }
+
   /** Where the page has something for the robot to stand behind, it moves with that instead of with the camera. */
-  private standing(shot: Shot): Shot {
+  private standing(shot: Shot, y = scrollY): Shot {
     const { behind } = this;
     if (!behind || shot.behind < 0.001) return shot;
     const k = shot.behind;
-    const edge = 1 - ((behind.top - scrollY) / innerHeight) * 2;
+    const edge = 1 - ((behind.top - y) / innerHeight) * 2;
     return {
       ...shot,
       up: shot.up + (edge - shot.up) * k,
       side: shot.side + (behind.middle - shot.side) * k,
+      behind: 0,
     };
   }
 
@@ -334,107 +391,116 @@ export class Stage {
     const { act } = this.world;
     this.place = name;
     this.item = { at: null, next: 0.5 };
-    if (name === "read") speech.next("read");
-    else if (name === "hello" && speech.now.script !== "hello")
-      speech.next("hello");
-    else this.spoken = Math.max(this.spoken, SECONDS + PAUSE - 1.1);
+    this.question = { index: 0, t: 0 };
+    const script = scripts[name];
+    if (script && speech.now.script !== script) speech.next(script);
     if (name === "run") this.greet = 0.9;
-    act.smile = name === "lost" ? 0.2 : 1;
+    act.smile = name === "lost" ? 0 : 1;
   }
   private greet = 0;
 
-  /** What it says, how loud each moment is, and what stands on its display meanwhile. */
+  /** What it says, what its mouth does meanwhile, and what stands on its display. */
   private talk(name: ShotName, dt: number) {
-    const { act, robot } = this.world;
-    const speaks = ["hello", "clone", "lips", "read"].includes(name);
+    const { act, robot, world } = { ...this.world, world: this.world };
+    const { screen, track } = robot.face;
+    act.says = REST;
+    act.unsure = 0;
+    world.sound = 0;
     this.spoken += dt;
-    // Something written stays on the display for a moment before it is read out.
-    const wait = speech.now.script === "read" ? 0.9 : 0;
-    const t = (this.spoken - wait) / SECONDS;
-    if (
-      speaks &&
-      this.spoken > wait + SECONDS + (name === "lips" ? 0.5 : PAUSE)
-    )
-      speech.next(name === "read" ? "read" : "hello");
-    // A line without a loudness of its own borrows one.
-    const all = levels[speech.now.script];
-    const loud = all[speech.now.index % all.length];
-    act.loud =
-      speaks && t >= 0 && t < 1 && this.up > WAKE
-        ? loud[Math.floor(t * loud.length)] / 99
-        : 0;
+    const script = scripts[name];
+    if (script && this.up > WAKE * 0.7) this.say(script);
+    track.step(this.spoken - LOOK.sync, this.shot.track * act.awake);
+    if (name === "doubt") this.ask(dt);
     if (name === "run" && this.greet > 0 && this.shot.legs > 0.99) {
       this.greet -= dt;
-      if (this.greet <= 0) act.wave(2.6);
+      if (this.greet <= 0) act.wave(2.4);
     }
-    if (name === "work" || name === "tools") {
-      this.browse(name, dt);
-      const age = 0.42 - (this.item.next - 0.9);
-      if (name === "tools" && age > 0 && age < 0.42 && !this.over)
-        act.loud = Math.sin((age / 0.42) * Math.PI) * 0.7;
-    }
-    robot.face.screen.show(this.caption(name));
+    if (name === "work" || name === "tools") this.browse(name, dt);
+    screen.show(this.caption(name));
   }
 
-  /** Goes through whatever the page has to read out: what the pointer is on, or one after the other. */
-  private browse(name: ShotName, dt: number) {
-    const { item } = this;
+  private say(script: keyof typeof LOOK) {
+    const { world } = this;
+    const { said } = speech.lines[script][speech.now.index];
+    if (script === "sync") world.robot.face.track.say(said);
+    const { seconds } = saying(said);
+    const t = (this.spoken - LOOK[script]) / seconds;
+    world.act.says = mouthAt(said, t);
+    world.sound = waveAt(said, t);
+    if (this.spoken > LOOK[script] + seconds + PAUSE[script])
+      speech.next(script);
+  }
+
+  /** Thinks about a question, then answers, or says that it can't. */
+  private ask(dt: number) {
+    const { world, question } = this;
+    if (this.shot.doubt < 0.9) return;
+    question.t += dt;
+    if (question.t > THINK + ANSWER) {
+      question.index = (question.index + 1) % speech.lines.ask.length;
+      question.t = 0;
+    }
+    const knows = Boolean(speech.lines.ask[question.index].said);
+    const answered = question.t > THINK;
+    world.sure = answered && knows ? 1 : 0;
+    world.act.unsure = answered && !knows ? 1 : 0;
+  }
+
+  /** Goes through whatever the page has to read out: the job it stands at, what the pointer is on, or one by one. */
+  private browse(name: "work" | "tools", dt: number) {
+    const { item, over } = this;
     item.next -= dt;
-    const all = inPage(`[data-shot="${name}"] [data-say]`);
-    let at = this.over && all.includes(this.over) ? this.over : null;
-    if (!at && name === "work") {
-      // The one in the middle of the screen.
-      const far = (e: HTMLElement) => {
-        const { top, bottom } = e.getBoundingClientRect();
-        return Math.abs((top + bottom) / 2 - innerHeight * 0.45);
-      };
-      at = all.reduce<HTMLElement | null>(
-        (best, e) => (!best || far(e) < far(best) ? e : best),
-        null,
-      );
-    } else if (!at) {
-      if (item.next > 0 && item.at) return;
-      const from = item.at ? all.indexOf(item.at) : -1;
-      at = all[(from + 1) % all.length] ?? null;
+    const all = () => inPage(`[data-shot="${name}"] [data-say]`);
+    let at = item.at;
+    if (name === "work") {
+      at = this.screen.walk ? all()[Math.round(this.shot.walk)] : null;
+    } else if (over?.closest(`[data-shot="${name}"]`)) {
+      at = over;
       item.next = 1.32;
-    } else item.next = 1.32;
+    } else if (item.next < 0 || !at) {
+      // Of those on the screen, the next one.
+      const seen = all().filter((e) => {
+        const { top, bottom } = e.getBoundingClientRect();
+        return top > innerHeight * 0.1 && bottom < innerHeight * 0.96;
+      });
+      at = seen[(at ? seen.indexOf(at) + 1 : 0) % (seen.length || 1)] ?? null;
+      item.next = 1.32;
+    }
     if (at === item.at) return;
     item.at?.removeAttribute("data-said");
     at?.setAttribute("data-said", "");
-    item.at = at;
+    item.at = at ?? null;
   }
 
   private caption(name: ShotName) {
-    const { script, index } = speech.now;
-    if (name === "contact") return this.typed.slice(-14) || "Hi";
-    if (name === "work" || name === "tools")
-      return this.item.at?.dataset.say ?? "";
-    if (name === "test") return this.shot.eyes > 0.99 ? "Testing" : "";
-    if (name === "run") return this.shot.legs > 0.99 ? "Live" : "";
+    const { shot, item, question } = this;
+    if (this.up < WAKE) return "";
+    if (name === "contact") return this.typed.slice(-14) || "Let’s talk";
+    if (name === "work" || name === "tools") return item.at?.dataset.say ?? "";
+    if (name === "page")
+      return found.findLast(({ at }) => at < shot.scan)?.say ?? "";
+    if (name === "doubt") {
+      if (shot.doubt < 0.9) return "";
+      const { written, said } = speech.lines.ask[question.index];
+      return question.t < THINK ? written : said || "I don’t know";
+    }
+    if (name === "run")
+      return shot.crowd > 0.02
+        ? `${Math.round(shot.crowd * SIDE * SIDE)} live`
+        : "";
     if (name === "projects") {
       const count = this.stations.find((s) => s.name === name)?.count ?? 0;
-      const { ring, cover } = this.shot;
-      return ring > 0.5 && count ? `${Math.round(cover) + 1} of ${count}` : "";
+      return shot.ring > 0.5 && count
+        ? `${Math.round(shot.cover) + 1} of ${count}`
+        : "";
     }
-    if (!["hello", "clone", "lips", "read"].includes(name)) return "";
-    if (this.up < WAKE) return "";
-    const { text, written } = speech.lines[script][index];
-    const wait = written ? 0.9 : 0;
-    const t = (this.spoken - wait) / SECONDS;
-    if (written && (t < 0 || t > 1.25)) return written;
-    const words = text.replaceAll("-", "- ").split(" ");
-    const long = words.reduce((sum, w) => sum + w.length + 1, 0);
-    let passed = 0;
-    for (const word of words) {
-      passed += word.length + 1;
-      if (passed / long > t) return word.replace(/[.,-]$/, "");
-    }
-    return words[words.length - 1].replace(/[.,]$/, "");
+    if (name !== "hello" || speech.now.script !== "hello") return "";
+    return speech.lines.hello[speech.now.index].written;
   }
 
   /** Where it looks: at the pointer while that moves, otherwise at what the page is about. */
-  private gaze(name: ShotName, _dt: number) {
-    const { act, face } = this.world;
+  private gaze(name: ShotName) {
+    const { act, face, paper } = this.world;
     const { pointer, screen, shot } = this;
     const toward = (x: number, y: number) => ({
       x: clamp((x - face.x) * screen.aspect * shot.high * 0.36, -1.1, 1.1),
@@ -452,12 +518,18 @@ export class Stage {
     const field = document.activeElement?.matches?.("input, textarea")
       ? document.activeElement
       : null;
+    /** How far it is from standing in a frame of light, 0 to 1. While it walks it looks ahead. */
+    const between = Math.abs(shot.walk - Math.round(shot.walk)) * 2;
     if (name === "contact" && field) act.look = box(field);
     else if (name === "projects" && shot.ring > 0.5 && !fresh)
       act.look = { x: 0, y: -0.42 };
+    else if (name === "page" && shot.paper > 0.5 && shot.scan < 0.995)
+      act.look = this.world.toward(paper.spot);
+    else if (name === "doubt" && act.unsure) act.look = { x: 0.1, y: 0.1 };
     else if (fresh) act.look = toward(pointer.x, pointer.y);
+    else if (name === "work" && between > 0.06) act.look = { x: 0, y: 0 };
     else if (at && (name === "work" || name === "tools")) act.look = box(at);
-    else if (name === "lips") act.look = { x: -0.12, y: 0 };
+    else if (name === "lips") act.look = { x: -0.06, y: 0 };
     else act.look = null;
   }
 
