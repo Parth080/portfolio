@@ -397,7 +397,8 @@ export class Stage {
     this.question = { index: 0, t: 0 };
     const script = scripts[name];
     if (script && speech.now.script !== script) speech.next(script);
-    if (name === "run") this.greet = 0.9;
+    this.greet = name === "run" ? 0.9 : 0;
+    if (name !== "run" && name !== "hello") act.wave(0);
     act.smile = name === "lost" ? 0 : 1;
   }
   private greet = 0;
