@@ -43,9 +43,7 @@ export function SiteNav() {
           key={id}
           href={`/#${id}`}
           aria-current={current === id ? "true" : undefined}
-          className={
-            id === "skills" ? "nav-link max-[27rem]:hidden" : "nav-link"
-          }
+          className="nav-link"
         >
           {label}
         </Link>

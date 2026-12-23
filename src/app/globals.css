@@ -370,6 +370,12 @@
   padding-inline: clamp(0.5rem, 2.4vw, 1.125rem);
   font-size: clamp(0.875rem, 3.7vw, 1rem);
   font-weight: 520;
+  /* The smallest phones have room for three. */
+  &[href="/#skills"] {
+    @media (max-width: 22.4rem) {
+      display: none;
+    }
+  }
   &::after {
     content: "";
     position: absolute;
