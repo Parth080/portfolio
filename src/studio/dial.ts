@@ -5,6 +5,7 @@
 import {
   type Asked,
   around,
+  clamp,
   type Form,
   mix,
   own,
@@ -172,4 +173,32 @@ const queues = dial((angle, _, __, { t: since, turn, given }) => {
   };
 });
 
-export const dials = { guesses, years, hearing, matches, queues };
+/** How many tests run at a time, side by side around the ring. */
+const TESTS = 10;
+/** Tests that are still running. Each draws its curve, shows how good it got, and makes room for the next one. */
+const runs = dial((_, i, t) => {
+  const each = LIGHTS / TESTS;
+  const [test, at] = [floor(i / each), i % each];
+  const points = each - 3;
+  const clock = t / (5 + own(test, 5) * 4) + own(test, 6);
+  const [round, k] = [floor(clock), clock % 1];
+  /** Which one of these it is, so that no two are alike. */
+  const which = test + round * TESTS;
+  const drawn = min(1, k / 0.7) * (points + 1);
+  const there = clamp(drawn - at) * (1 - smooth(0.93, 1, k));
+  if (at >= points || !there) return { high: 0, lit: at < points ? 0.3 : 0 };
+  const best = 0.35 + 0.75 * own(which, 7);
+  const rough = 0.12 * (own(i, 8 + (round % 50)) - 0.5);
+  const tip = k < 0.7 ? peak(drawn, at + 0.5, 1.1) : 0;
+  // The best ones stand out once they are done.
+  const good = best > 0.86 ? smooth(0.7, 0.76, k) : 0;
+  const hot = max(tip, good) * there;
+  return {
+    high: (0.1 + best * (1 - Math.exp(-3.2 * (at / points))) + rough) * there,
+    lit: mix(0.6, 1.15, hot),
+    hot,
+    thick: mix(0.032, 0.05, hot),
+  };
+});
+
+export const dials = { guesses, years, hearing, matches, queues, runs };

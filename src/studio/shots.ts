@@ -102,7 +102,7 @@ const first: Shot = {
 const upright: Partial<Shot> = { side: 0, up: -0.4, high: 9, y: 2 };
 
 /** How many topics the scene about research goes through, and how many screens of scrolling each of them gets. */
-export const TOPICS = 5;
+export const TOPICS = 6;
 export const STUDY = 0.5;
 /** Which giant figure is lit in the scenes from the research on, see MARKS. Most of the page has none. */
 const RESEARCH = 4;

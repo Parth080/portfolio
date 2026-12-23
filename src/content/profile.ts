@@ -68,11 +68,11 @@ export const story: readonly Scene[] = [
   },
   {
     shot: "research",
-    does: "I research why models fail.",
+    does: "I found out why models fail.",
     told: [
       {
         topic: "Hallucination",
-        did: "Models would rather guess than pass. SFT, DPO and GRPO taught a 1.7B LLM to decline, and balanced preference pairs cut its false refusals by two thirds.",
+        did: "Language models would rather guess than admit they don’t know. I fine-tuned one with SFT, DPO and GRPO until it learned to say so.",
         figure: "89%",
         label: "Unanswerable questions declined, up from 22%",
         form: "guesses",
@@ -85,7 +85,7 @@ export const story: readonly Scene[] = [
       },
       {
         topic: "Vision",
-        did: "Ask about a year the chart doesn’t show, and a vision-language model makes up a value. Tuned with QLoRA it says so instead, even where the wording gives nothing away.",
+        did: "Ask about a year the chart doesn’t show, and a vision model may make up a value. I tuned one with QLoRA, and now it says the year is missing.",
         figure: "<1%",
         label: "Made-up values for missing years, down from 46%",
         form: "years",
@@ -96,9 +96,9 @@ export const story: readonly Scene[] = [
       },
       {
         topic: "Speech",
-        did: "LoRA tuning cut character errors by 27 to 48% across three languages, but broke the refusal of pure noise. DPO brought that back to 96%.",
-        figure: "0 dB",
-        label: "Recognition in noise as loud as the voice",
+        did: "I trained a speech recognizer with LoRA to listen through noise as loud as the voice itself. It makes 27 to 48% fewer errors in three languages.",
+        figure: "48%",
+        label: "Fewer errors in heavy noise, at best",
         form: "hearing",
         asks: [
           { ask: "Listening…", says: "Next stop, please" },
@@ -107,9 +107,9 @@ export const story: readonly Scene[] = [
       },
       {
         topic: "Retrieval",
-        did: "People don’t type the way documents are written. An embedding model, tuned contrastively on hard negatives, finds the match across scripts and spellings.",
+        did: "People don’t type the way documents are written. I trained an embedding model that finds the right page anyway, across alphabets and spellings.",
         figure: "<15 ms",
-        label: "Per semantic search on a laptop, in 274 MB",
+        label: "Per search, on a laptop",
         form: "matches",
         asks: [
           { ask: "adress chnge", says: "Change of address" },
@@ -118,13 +118,24 @@ export const story: readonly Scene[] = [
       },
       {
         topic: "Inference",
-        did: "The fastest engine for one user isn’t the fastest for a crowd. Over 5,013 requests each, vLLM led with one user, and SGLang kept p95 latency three times lower in bursts.",
+        did: "The fastest engine for one user isn’t the fastest for a crowd. I sent 5,013 requests through each: vLLM won alone, SGLang won under load.",
         figure: "3×",
-        label: "Shorter tail latency in bursts, on the same GPU",
+        label: "Shorter waits under load, on the same GPU",
         form: "queues",
         asks: [
           { ask: "1 user", says: "Both fast" },
           { ask: "A crowd", says: "3× apart" },
+        ],
+      },
+      {
+        topic: "Now",
+        did: "More studies are running: an agent that reads a whole codebase and points to the exact line, and search for even more ways to type the same thing.",
+        figure: "5+",
+        label: "Studies so far, and counting",
+        form: "runs",
+        asks: [
+          { ask: "What’s next?", says: "Code search" },
+          { ask: "Done yet?", says: "Still running", pass: "shake" },
         ],
       },
     ],

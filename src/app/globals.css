@@ -690,7 +690,7 @@
     translate: 0 0.4em;
   }
 }
-/* What I research: the names of all topics, and one text at a time. See Topics. */
+/* What I looked into: the names of all topics, and one text at a time. See Topics. */
 .topics {
   display: none;
   @variant lively {
@@ -727,15 +727,10 @@
       }
     }
     @media (max-aspect-ratio: 9 / 10) {
-      gap: 0 1.35em;
-      margin-top: 0.6em;
-      font-size: clamp(0.75rem, 3.4vw, 1.25rem);
-    }
-    /* All five in one row, however small the phone is. */
-    @media (max-width: 34.99rem) {
-      justify-content: space-between;
-      gap: 0;
+      flex-wrap: wrap;
       width: auto;
+      margin-top: 0.6em;
+      font-size: clamp(1rem, 2.6vw, 1.25rem);
     }
   }
 }
@@ -812,7 +807,7 @@
       font-size: 3.25rem;
     }
     & .scene-robot {
-      grid-area: 2 / 3 / span 5 / 4;
+      grid-area: 2 / 3 / span var(--topics) / 4;
     }
     @media (max-aspect-ratio: 9 / 10) {
       gap: 1rem;
@@ -824,7 +819,7 @@
         grid-area: calc(var(--n) * 2 + 3) / 1;
       }
       & .scene-robot {
-        grid-area: 12 / 1;
+        grid-area: calc(var(--topics) * 2 + 2) / 1;
       }
     }
   }

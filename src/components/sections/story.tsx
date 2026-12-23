@@ -30,7 +30,10 @@ export function Story() {
         className="scene"
         style={
           several
-            ? ({ "--long": topics.length * STUDY } as CSSProperties)
+            ? ({
+                "--long": topics.length * STUDY,
+                "--topics": topics.length,
+              } as CSSProperties)
             : undefined
         }
       >
@@ -46,7 +49,7 @@ export function Story() {
           <div className="scene-text" data-text="">
             <h2 className="scene-does display">{does}</h2>
             {several && (
-              <nav className="topics" aria-label="What I research">
+              <nav className="topics" aria-label="What I looked into">
                 {topics.map((topic, i) => (
                   <a
                     key={topic}
