@@ -22,28 +22,28 @@ export const story = [
   {
     shot: "voice",
     does: "I build voices that sound real.",
-    did: "Voice cloning, text normalization and streaming synthesis. I re-architected a cloning pipeline to run at half the GPU cost, and built the engine that verbalizes numbers, dates, units and currencies in 60+ languages, with 30% fewer mispronunciations.",
+    did: "Voice cloning at half the GPU cost, streamed in real time. Under it sits my text normalization engine: numbers, dates, units and currencies, verbalized in 60+ languages with 30% fewer mispronunciations.",
     figure: "5×",
     label: "Voice cloning speed-up",
   },
   {
     shot: "lips",
     does: "I make faces match every word.",
-    did: "Audio-driven facial synthesis: phonemes become visemes, every 40 ms of sound drives one frame, and temporal consistency holds the face together in between. Trained, fine-tuned and benchmarked across 10+ frameworks, with 40% less jitter.",
+    did: "Audio-driven facial synthesis: phonemes become visemes, every 40 ms of sound drives one frame, and temporal consistency holds the face together in between. Trained and benchmarked across 10+ frameworks, with 40% less jitter.",
     figure: "35%",
     label: "Gain in lip-sync fidelity",
   },
   {
     shot: "page",
     does: "I turn documents into data.",
-    did: "Detectors segment the layout, vision-language models read each region, and structured fields come out the other end. OCR and layout intelligence, running at production scale.",
+    did: "Detectors segment the layout, transformers read every region, and structured fields come out the other end. OCR and layout intelligence, at production scale.",
     figure: "92%",
     label: "Extraction accuracy in production",
   },
   {
     shot: "doubt",
     does: "I teach models to say “I don’t know.”",
-    did: "My research is on hallucination and abstention. I post-trained a small language model with SFT, DPO and GRPO to decline instead of guess, and its pass rate on 7,909 held-out tasks went from 58% to 72%.",
+    did: "My research is on hallucination. With SFT, DPO and GRPO I post-trained a small language model to decline instead of guess. Its held-out pass rate rose from 58% to 72%.",
     figure: "89%",
     label: "Unanswerable questions declined, up from 22%",
   },
@@ -68,12 +68,12 @@ export const findings = [
   {
     of: "Vision",
     found:
-      "A chart model refused 99.7% of templated trick questions and answered 97% of freely worded ones. It had learned the phrasing, not the chart.",
+      "Refused 99.7% of templated trick questions, fell for 97% of freely worded ones. It knew phrasing, not charts.",
   },
   {
     of: "Speech",
     found:
-      "Tuning for noise cut errors by a third, but the pipeline began to act on noise alone. Preference tuning took its refusals from 19% back to 96%.",
+      "Noise tuning cut errors by about a third, but the pipeline then acted on pure noise. DPO took refusals from 19% to 96%.",
   },
 ] as const;
 

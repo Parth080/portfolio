@@ -642,7 +642,6 @@
   & dd {
     font-size: min(clamp(1.125rem, 1rem + 0.7vw, 1.625rem), 3svh);
     font-weight: 560;
-    font-variant-numeric: tabular-nums;
     letter-spacing: -0.02em;
   }
   @variant upright {
