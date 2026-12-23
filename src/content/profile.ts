@@ -214,22 +214,6 @@ export const roles: Role[] = [
   },
 ];
 
-/** Where I learned it. It stands at the end of the same way. */
-export const education: Role = {
-  id: "iiit-dharwad",
-  company: "IIIT Dharwad",
-  title: "B.Tech in Computer Science and Engineering",
-  when: "2022 to 2026",
-  since: "2022",
-  where: "Dharwad, India",
-  did: [
-    {
-      what: "Meanwhile",
-      how: "Held four of the five jobs on this page while studying for the degree.",
-    },
-  ],
-};
-
 /** What I build with. `how` says what I do with it. */
 export const skills: { group: string; how: string; items: string[] }[] = [
   {

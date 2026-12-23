@@ -1,8 +1,6 @@
 import type { CSSProperties } from "react";
 import { Walk } from "@/components/walk";
-import { education, roles } from "@/content/profile";
-
-const places = [...roles, education];
+import { roles } from "@/content/profile";
 
 /**
  * The robot walks through one frame of light per place, and every frame changes the text as it passes over it.
@@ -14,12 +12,12 @@ export function Experience() {
     <section
       id="experience"
       data-shot="work"
-      data-count={places.length}
+      data-count={roles.length}
       className="career"
-      style={{ "--count": places.length } as CSSProperties}
+      style={{ "--count": roles.length } as CSSProperties}
       aria-labelledby="experience-title"
     >
-      {places.map(({ id }, i) => (
+      {roles.map(({ id }, i) => (
         <span
           key={id}
           id={id}
@@ -32,7 +30,7 @@ export function Experience() {
           Where I built it
         </h2>
         <ol className="career-roles" data-text="">
-          {places.map(({ id, company, title, when, where, did }) => (
+          {roles.map(({ id, company, title, when, where, did }) => (
             <li key={id} data-say={company} className="career-role">
               <h3 className="career-company display">{company}</h3>
               <p className="career-job">{title}</p>
@@ -51,7 +49,7 @@ export function Experience() {
           ))}
         </ol>
         <nav className="career-index" aria-label="Places">
-          {places.map(({ id, company, short }) => (
+          {roles.map(({ id, company, short }) => (
             <a key={id} href={`#${id}`} data-along="" className="career-link">
               <span>{short ?? company}</span>
             </a>

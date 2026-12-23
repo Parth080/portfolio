@@ -1,7 +1,6 @@
 import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  education,
   fields,
   findings,
   profile,
@@ -148,7 +147,7 @@ describe("the story", () => {
   it("is in English only", () => {
     const words = JSON.stringify([
       ...[lines, profile, story, fields, findings],
-      ...[roles, education, skills, placeholders],
+      ...[roles, skills, placeholders],
     ]);
     // Latin letters, digits and punctuation.
     expect(words).not.toMatch(/[^ -\u024f\u2010-\u2027\u2190-\u21ff]/);
@@ -156,9 +155,9 @@ describe("the story", () => {
   });
 
   it("has a place of its own on the page for every job", () => {
-    const ids = [...roles, education].map(({ id }) => id);
+    const ids = roles.map(({ id }) => id);
     expect(new Set(ids).size).toBe(ids.length);
-    for (const { since, did } of [...roles, education]) {
+    for (const { since, did } of roles) {
       expect(since).toMatch(/20\d\d$/);
       expect(did.length).toBeGreaterThan(0);
     }
