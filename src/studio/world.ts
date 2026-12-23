@@ -223,7 +223,14 @@ export class World {
     });
     const aspect = page.w / page.h;
     const { edge, column } = page;
-    this.figures.align({ ...view, y: look[1], aspect, side: shot.side, edge });
+    this.figures.align({
+      ...view,
+      y: look[1],
+      aspect,
+      side: shot.side,
+      edge,
+      lean: lean?.x ?? 0,
+    });
     this.row.clear(column, shot, view, aspect);
     this.covers.aim(shot);
     this.gates.aim(shot);

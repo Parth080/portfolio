@@ -17,7 +17,7 @@ import {
 } from "three/webgpu";
 import digits from "./digits.json";
 import { extrude, outlines } from "./shapes";
-import { hanging } from "./shots";
+import { hanging, SWAY } from "./shots";
 
 /** How a figure stands in the picture: how much room it has, and how far behind the robot it is. */
 export type Stand = {
@@ -35,6 +35,8 @@ export type Mark = { left: number; top: number; power: number };
 /** The closest a figure may stand behind the robot, and the lowest its foot may be in the picture, -1 to 1. */
 const NEAREST = 1.6;
 const LOWEST = -0.86;
+/** How much of the margin beside the text a figure may use up when the camera leans. */
+const MARGIN = 0.6;
 
 type Glyph = keyof typeof digits;
 const CAP = 729;
@@ -195,7 +197,10 @@ export class Figures {
     group.scale.setScalar(size);
   }
 
-  /** Keeps them where the text starts while the camera moves. Takes the same as `place`. */
+  /**
+   * Keeps them where the text starts while the camera moves. Takes the same as `place`, and how far the camera leans to
+   * the side. Standing so far behind the robot they swing a lot then: as far as the margin of the page allows.
+   */
   align(at: {
     y: number;
     pitch: number;
@@ -204,16 +209,33 @@ export class Figures {
     aspect: number;
     side: number;
     edge: number;
+    lean: number;
   }) {
     const [s, c] = [Math.sin(at.pitch), Math.cos(at.pitch)];
+    const across = at.tan * at.aspect;
     for (const { group, wide } of this.all) {
       if (!group.visible) continue;
       const { position, scale } = group;
-      const z = c * at.back - position.z - DEPTH * scale.x;
-      const drop = at.y + s * at.back - position.y - scale.x / 2;
-      const half = (z * c + drop * s) * at.tan;
-      position.x =
-        (at.edge - at.side) * half * at.aspect + (scale.x * wide) / 2;
+      const z = position.z + DEPTH * scale.x;
+      // Lined up at the top, where its label is.
+      const back = at.back - (position.y + scale.x - at.y) * s;
+      /** Where a point of its front is on the screen, -1 to 1, and which point is there. */
+      const seen = (x: number, lean: number) => {
+        const [ls, lc] = [Math.sin(lean), Math.cos(lean)];
+        const away = back - (x * ls + z * lc) * c;
+        return at.side + (x * lc - z * ls) / (away * across);
+      };
+      const point = (v: number, lean: number) => {
+        const [ls, lc] = [Math.sin(lean), Math.cos(lean)];
+        const w = (v - at.side) * across;
+        return (z * ls + w * (back - z * lc * c)) / (lc + w * ls * c);
+      };
+      const rest = point(at.edge, 0);
+      const swing = (lean: number) => seen(rest, lean) - at.edge;
+      const most = Math.max(1e-6, -swing(-SWAY.x));
+      const calm = Math.min(1, ((1 + at.edge) * MARGIN) / most);
+      const left = point(at.edge + swing(at.lean) * calm, at.lean);
+      position.x = left + (scale.x * wide) / 2;
     }
   }
 
