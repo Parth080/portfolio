@@ -918,6 +918,7 @@
   }
 }
 .tool {
+  white-space: nowrap;
   transition:
     color 240ms,
     text-shadow 240ms;
