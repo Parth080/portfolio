@@ -92,9 +92,15 @@ export class Gates {
     return new Mesh(this.plane, material);
   }
 
-  /** `back` is how far the camera is from the robot. */
-  size(back: number) {
-    this.apart = back * 0.84;
+  /** For a camera like `lens`: `back` is how far it is from the robot, which stands at `side` on the screen. */
+  size(
+    { back, tan }: { back: number; tan: number },
+    side: number,
+    aspect: number,
+  ) {
+    // So close to the camera that its left post is just beyond the edge of the screen.
+    const beyond = GATE.wide / 2 / (tan * aspect * (side + 1.08));
+    this.apart = Math.max(back * 0.84, back - beyond + BEHIND);
   }
 
   private z(i: number, walk: number) {
