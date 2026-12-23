@@ -1,5 +1,6 @@
 import { skills } from "@/content/profile";
 
+/** The robot reads one after the other from its display, or whatever the pointer is on. */
 export function Tools() {
   return (
     <section
@@ -13,20 +14,16 @@ export function Tools() {
       </h2>
       <div className="skills-list">
         {skills.map(({ group, how, items }) => (
-          <div key={group}>
-            <h3 className="text-heading font-semibold tracking-[-0.02em]">
-              {group}
-            </h3>
-            <p className="mt-0.5 text-muted">{how}</p>
+          <div key={group} className="skills-group">
+            <h3 className="skills-name">{group}</h3>
             <ul className="skills-items">
               {items.map((item) => (
-                <li key={item}>
-                  <span data-say={item} className="tool">
-                    {item}
-                  </span>
+                <li key={item} data-say={item} className="tool">
+                  {item}
                 </li>
               ))}
             </ul>
+            <p className="skills-how">{how}</p>
           </div>
         ))}
       </div>
