@@ -195,6 +195,28 @@ export class Figures {
     group.scale.setScalar(size);
   }
 
+  /** Keeps them where the text starts while the camera moves. Takes the same as `place`. */
+  align(at: {
+    y: number;
+    pitch: number;
+    back: number;
+    tan: number;
+    aspect: number;
+    side: number;
+    edge: number;
+  }) {
+    const [s, c] = [Math.sin(at.pitch), Math.cos(at.pitch)];
+    for (const { group, wide } of this.all) {
+      if (!group.visible) continue;
+      const { position, scale } = group;
+      const z = c * at.back - position.z - DEPTH * scale.x;
+      const drop = at.y + s * at.back - position.y - scale.x / 2;
+      const half = (z * c + drop * s) * at.tan;
+      position.x =
+        (at.edge - at.side) * half * at.aspect + (scale.x * wide) / 2;
+    }
+  }
+
   private corner = new Vector3();
   /** Where they are on a page of `w` by `h`. */
   placed(camera: PerspectiveCamera, w: number, h: number): Mark[] {
