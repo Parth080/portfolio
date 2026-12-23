@@ -23,6 +23,8 @@ To see the site as visitors get it, run `pnpm build` and `pnpm start`. Pages are
 | Projects: text, results, links, covers, order                   | Sign in at `/admin`                                   |
 | Messages from the contact form                                  | `/admin/messages`                                     |
 | Name, links, experience, skills, the five scenes and their text | `src/content/profile.ts`                              |
+| The topics I research, and what the robot is asked about them   | `told` and `asks` in `src/content/profile.ts`         |
+| What the light draws: next to each job line, for each topic     | `forms.ts` and `dial.ts` in `src/studio`              |
 | Résumé download                                                 | `public/parth-abhang-resume.pdf`                      |
 | Colours and type                                                | `src/app/globals.css`                                 |
 | What the robot says and reads out                               | `src/studio/lines.json`                               |
@@ -37,6 +39,8 @@ The home page shows the first six projects. All of them are at `/projects`.
 ## The 3D scene
 
 `src/components/studio/studio.tsx` starts it once the page has loaded, and it stays while visitors move between pages. Sections of the page name their shot with `data-shot`; `src/studio/stage.ts` reads where they are and moves the camera along.
+
+Everything drawn with light around the robot is made of up to 320 strokes. A drawing is a function in `src/studio/forms.ts` that says where they are at a given moment, and a job line in `src/content/profile.ts` names the one it wants as its `form`. When the next line has its turn, the same strokes fly over into the next drawing. The topics of research work the same way, on the ring in `src/studio/dial.ts`.
 
 Where frames arrive too slowly, `src/studio/pace.ts` draws fewer pixels, and takes that back if it doesn't help.
 
