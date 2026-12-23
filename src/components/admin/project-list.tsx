@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { landing } from "@/lib/landing";
 import type { ProjectRow } from "@/server/admin-queries";
 import { reorderProjects } from "@/server/project-actions";
 import { GripIcon, LowerIcon, RaiseIcon } from "./icons";
@@ -41,6 +42,21 @@ export function ProjectList({ projects }: { projects: ProjectRow[] }) {
     if (order.length) pressed.current?.focus();
     pressed.current = null;
   }, [order]);
+
+  const list = useRef<HTMLUListElement>(null);
+  /** Dragging moves a row one place per frame, so after a quick flick it can still be on its way. */
+  const land = (moved: ProjectRow, y: number) => {
+    if (!list.current) return;
+    const rows = [...list.current.children] as HTMLElement[];
+    const next = landing(
+      latest.current,
+      (id) => rows[order.indexOf(id)]?.offsetHeight ?? 0,
+      moved.id,
+      y - list.current.getBoundingClientRect().top - scrollY,
+    );
+    if (next.some((id, i) => id !== sent[i])) save(next, moved);
+    else setOrder(next);
+  };
 
   const save = (next: string[], moved: ProjectRow) => {
     setOrder(next);
@@ -81,6 +97,7 @@ export function ProjectList({ projects }: { projects: ProjectRow[] }) {
         {said}
       </p>
       <Reorder.Group
+        ref={list}
         axis="y"
         values={order}
         onReorder={(next) => {
@@ -110,10 +127,7 @@ export function ProjectList({ projects }: { projects: ProjectRow[] }) {
               // Motion only notes where the rows are when the list renders again, and its drag code can
               // arrive after the last time that happened. Without this, dragging may move nothing.
               onGrab={() => setOrder((now) => [...now])}
-              onDrop={() =>
-                latest.current.some((v, n) => v !== sent[n]) &&
-                save(latest.current, project)
-              }
+              onDrop={(y) => land(project, y)}
             />
           );
         })}
@@ -130,7 +144,8 @@ type LineProps = {
   onUp: Press;
   onDown: Press;
   onGrab: () => void;
-  onDrop: () => void;
+  /** With where on the page it was let go. The handle is in the middle of the row. */
+  onDrop: (y: number) => void;
 };
 
 function ProjectLine({
@@ -150,7 +165,7 @@ function ProjectLine({
       tabIndex={undefined}
       dragListener={false}
       dragControls={controls}
-      onDragEnd={onDrop}
+      onDragEnd={(_, { point }) => onDrop(point.y)}
       whileDrag={{ scale: 1.015, boxShadow: "0 14px 34px rgb(37 17 10 / 0.2)" }}
       className="relative flex items-center gap-3 border-b border-line bg-ground py-3 has-[a:hover]:bg-raised sm:gap-5"
     >

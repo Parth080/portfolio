@@ -447,7 +447,8 @@ test("changing the order", async () => {
   if (!grip || !top) throw new Error("The list isn't on screen");
   await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
   await page.mouse.down();
-  await page.mouse.move(grip.x + grip.width / 2, top.y + 8, { steps: 25 });
+  // A quick flick: the row is let go long before it could have passed the others one by one.
+  await page.mouse.move(grip.x + grip.width / 2, top.y + 8, { steps: 2 });
   await page.waitForTimeout(250);
   await page.mouse.up();
   await expect.poll(listed).toEqual([title, ...start.slice(0, -1)]);
