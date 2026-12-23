@@ -19,11 +19,6 @@ function Icon({ children, ...props }: SVGProps<SVGSVGElement>) {
   );
 }
 
-export const ArrowIcon = () => (
-  <Icon>
-    <path d="M4 10h12M11 5l5 5-5 5" />
-  </Icon>
-);
 export const BackIcon = () => (
   <Icon>
     <path d="M16 10H4M9 5l-5 5 5 5" />
@@ -32,11 +27,6 @@ export const BackIcon = () => (
 export const OutIcon = () => (
   <Icon>
     <path d="M6.5 13.5 14 6M7.5 6H14v6.5" />
-  </Icon>
-);
-export const DownArrowIcon = () => (
-  <Icon className="motion-safe:animate-[nudge_1.6s_ease-in-out_infinite]">
-    <path d="M10 4v12M5 11l5 5 5-5" />
   </Icon>
 );
 export const DownIcon = () => (
