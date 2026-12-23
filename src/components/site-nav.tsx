@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 const links = [
   { id: "experience", label: "Experience" },
   { id: "projects", label: "Projects" },
+  { id: "skills", label: "Skills" },
   { id: "contact", label: "Contact" },
 ];
 
@@ -42,7 +43,9 @@ export function SiteNav() {
           key={id}
           href={`/#${id}`}
           aria-current={current === id ? "true" : undefined}
-          className="nav-link"
+          className={
+            id === "skills" ? "nav-link max-[27rem]:hidden" : "nav-link"
+          }
         >
           {label}
         </Link>
