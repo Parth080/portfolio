@@ -13,7 +13,7 @@ export const profile = {
   linkedin: "https://www.linkedin.com/in/parth-abhang",
   resume: "/parth-abhang-resume.pdf",
   headline:
-    "I’m an AI engineer. I build LLM, speech, video and agent systems that hold up in production.",
+    "I’m an AI engineer. I train LLM, speech and video models, build agents around them, and keep it all fast in production.",
   description:
     "Parth Abhang, AI engineer in Bangalore. LLM post-training and evaluation, text-to-speech, lip-sync, document AI, agents and GPU inference, in production.",
 } as const;
@@ -38,9 +38,9 @@ export const story: readonly Scene[] = [
     does: "I build voices that sound real.",
     told: [
       {
-        did: "Voice cloning at half the GPU cost. Underneath sits my text normalization engine: numbers, dates, units and currencies, verbalized in 60+ languages with 30% fewer mispronunciations.",
+        did: "My text normalization engine verbalizes numbers, dates, units and currencies in 60+ languages, with 30% fewer mispronunciations.",
         figure: "5×",
-        label: "Voice cloning speed-up",
+        label: "Faster voice cloning, at half the GPU cost",
       },
     ],
   },
@@ -49,9 +49,9 @@ export const story: readonly Scene[] = [
     does: "I make faces match every word.",
     told: [
       {
-        did: "Audio-driven facial synthesis: phonemes become visemes, every 40 ms of sound drives one frame, and temporal consistency holds the face together in between. Trained and benchmarked across 10+ frameworks, with 40% less jitter.",
+        did: "Audio-driven facial synthesis: phonemes become visemes, every 40 ms of sound drives a frame, and 40% less temporal jitter keeps the face steady in between.",
         figure: "35%",
-        label: "Gain in lip-sync fidelity",
+        label: "Higher lip-sync fidelity",
       },
     ],
   },
@@ -60,7 +60,7 @@ export const story: readonly Scene[] = [
     does: "I turn documents into data.",
     told: [
       {
-        did: "Detectors segment the layout, transformers read every region, and structured fields come out the other end. OCR and layout intelligence, at production scale.",
+        did: "Layout detectors segment the page, transformers read every region, and structured fields come out. OCR and layout intelligence, at production scale.",
         figure: "92%",
         label: "Extraction accuracy in production",
       },
@@ -118,7 +118,7 @@ export const story: readonly Scene[] = [
       },
       {
         topic: "Inference",
-        did: "The fastest engine for one user isn’t the fastest for a crowd. Over 5,013 requests vLLM won alone, and SGLang kept p95 latency three times lower in bursts.",
+        did: "The fastest engine for one user isn’t the fastest for a crowd. Over 5,013 requests each, vLLM led with one user, and SGLang kept p95 latency three times lower in bursts.",
         figure: "3×",
         label: "Shorter tail latency in bursts, on the same GPU",
         form: "queues",
@@ -134,7 +134,7 @@ export const story: readonly Scene[] = [
     does: "Then I ship it, and it stays up.",
     told: [
       {
-        did: "Real-time speech at 99.5% uptime, on a GPU stack with kernel fusion, custom Triton kernels and continuous batching. My 4-bit quantization fits a 31B model into a third of its memory at the same overall accuracy.",
+        did: "Streaming speech on a GPU stack with kernel fusion, custom Triton kernels and continuous batching. Live voice backends at 99.5% uptime.",
         figure: "64+",
         label: "Concurrent users, first audio in under 300 ms",
       },
@@ -194,7 +194,7 @@ export const roles: Role[] = [
       {
         what: "Lip-sync",
         how: "Trained, fine-tuned and evaluated models across 10+ frameworks: 35% higher fidelity, 40% less temporal jitter.",
-        sign: "35% closer",
+        sign: "+35% fidelity",
         form: "film",
       },
       {
@@ -234,7 +234,7 @@ export const roles: Role[] = [
       },
       {
         what: "Production",
-        how: "20+ ComfyUI workflows that cut turnaround by 60%, with LoRA compositing over 1,000+ synthetic renders.",
+        how: "20+ ComfyUI workflows that cut turnaround by 60%, so that creatives go out the same day.",
         sign: "60% faster",
         form: "graph",
       },
@@ -251,8 +251,8 @@ export const roles: Role[] = [
         form: "sessions",
       },
       {
-        what: "Data",
-        how: "5,000+ synthetic training samples, rendered in Blender.",
+        what: "Synthetic data",
+        how: "5,000+ training samples rendered in Blender, and LoRA models for photorealistic compositing.",
         sign: "5,000+ samples",
         form: "samples",
       },
@@ -273,8 +273,8 @@ export const roles: Role[] = [
         form: "network",
       },
       {
-        what: "Serverless",
-        how: "Real-time dashboards on Amplify, Lambda, DynamoDB and S3, at 500+ transactions a day.",
+        what: "Dashboards",
+        how: "Streamlit and React on Amplify, Lambda, DynamoDB and S3, serving 500+ transactions a day.",
         sign: "500+ a day",
         form: "charts",
       },
@@ -290,7 +290,7 @@ export const roles: Role[] = [
     did: [
       {
         what: "Computer vision",
-        how: "Real-time person re-identification and anomaly detection for safety procedures: 90% accuracy in under 200 ms.",
+        how: "Person re-identification and anomaly detection in real time: 90% accuracy in under 200 ms.",
         sign: "Under 200 ms",
         form: "tracking",
       },
@@ -312,7 +312,7 @@ export const roles: Role[] = [
     did: [
       {
         what: "RAG",
-        how: "Support chatbots that halved the time to resolve a query.",
+        how: "Enterprise support chatbots that halved the time to resolve a query.",
         sign: "Half the time",
         form: "library",
       },
@@ -324,7 +324,7 @@ export const roles: Role[] = [
       },
       {
         what: "Automation",
-        how: "Social media workflows orchestrated with LangChain.",
+        how: "A social media tool that runs its workflows on LangChain.",
         sign: "On its own",
         form: "chain",
       },
@@ -352,7 +352,7 @@ export const skills: { group: string; how: string; items: string[] }[] = [
   },
   {
     group: "Inference",
-    how: "A 31B model in 4-bit on a GPU, semantic search in INT8 on a laptop.",
+    how: "A 31B model in 4-bit: a third of the memory, the same overall accuracy.",
     items: [
       "vLLM",
       "SGLang",
