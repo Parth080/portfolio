@@ -433,15 +433,15 @@ export const ease = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 /** The same, but it never quite stands still: `least` of its way it goes evenly. Scrolling always has to show. */
 const drift = (t: number, least: number) => least * t + (1 - least) * ease(t);
 /**
- * When each thing happens in a scene, in screens of scrolling. The part a scene is about and its figure come together
- * first. Whatever isn't here takes the whole scene.
+ * When each thing happens in a scene, in screens of scrolling. Its figure is there as soon as its text stands still, and
+ * the part it is about comes together first. Whatever isn't here takes the whole scene.
  */
 const FIRST = [0.04, 0.44] as const;
 /** When the document is read. The page uses it too, to show what has been found. */
 export const SCAN = [0.36, 0.92] as const;
 const timing: Partial<Record<keyof Shot, readonly [number, number]>> = {
   ...Object.fromEntries(Object.keys(whole).map((part) => [part, FIRST])),
-  mark: FIRST,
+  mark: [0, 0.05],
   sound: [0.16, 0.5],
   track: [0.3, 0.48],
   paper: [0.1, 0.36],

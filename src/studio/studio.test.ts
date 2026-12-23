@@ -176,18 +176,21 @@ describe("the story", () => {
       expect(one.replace(tool, "")).not.toMatch(/[[\]]/);
   });
 
-  it("shows the number of the topic it is at, at every point of the research", () => {
-    const own = MARKS.findIndex(({ shot }) => shot === "research");
-    for (const screen of Object.values(screens)) {
-      const long = TOPICS * STUDY;
-      // It lights up while the scene comes in. From then on there is always one.
-      for (let at = 0.3; at <= long; at += 0.01) {
-        const shot = take("research", at / long, screen);
-        const lit = litAt(shot);
-        expect(lit[own + Math.floor(shot.topic)], `${at}`).toBe(1);
-        expect(lit.filter(Boolean), `${at}`).toHaveLength(1);
+  it("shows the number of a scene from where it stands still until it leaves", () => {
+    for (const screen of Object.values(screens))
+      for (const name of new Set(MARKS.map(({ shot }) => shot))) {
+        if (name === "lost") continue;
+        const own = MARKS.findIndex(({ shot }) => shot === name);
+        const long = name === "research" ? TOPICS * STUDY : 1;
+        for (let at = 0.05; at <= long; at += 0.01) {
+          const shot = take(name, at / long, screen);
+          const lit = litAt(shot);
+          // Of the topics, always the one the text is about.
+          const nth = own + Math.floor(name === "research" ? shot.topic : 0);
+          expect(lit[nth], `${name} ${at}`).toBe(1);
+          expect(lit.filter(Boolean), `${name} ${at}`).toHaveLength(1);
+        }
       }
-    }
   });
 
   it("puts the robot together piece by piece, and has its figure lit at the end of each scene", () => {
