@@ -205,9 +205,15 @@ export const roles: Role[] = [
       },
       {
         what: "Agents",
-        how: "Real-time tool calling across 8+ multimodal tools: 45% less manual work, in features millions of people use.",
+        how: "Real-time tool calling across 8+ multimodal tools: 45% less manual work, and 6+ proofs of concept shipped.",
         sign: "8+ tools",
         form: "tools",
+      },
+      {
+        what: "Products",
+        how: "Turned diffusion and transformer research into features that millions of people use.",
+        sign: "Millions use it",
+        form: "reach",
       },
     ],
   },

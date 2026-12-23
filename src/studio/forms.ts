@@ -604,6 +604,39 @@ const funding: Form = (pen, t, spin) => {
   }
 };
 
+/** Everybody it reaches, from right in front of the robot to the back of the room. */
+const CROWD = Array.from({ length: 23 }, (_, row) => {
+  const z = 2.35 - row * 0.4;
+  // The further back, the more of the room there is to see.
+  const wide = 2.36 + max(0, -z) * 0.2;
+  const many = floor((wide * 2) / 0.36);
+  return Array.from({ length: many }, (_, i): Spot => {
+    const n = row * 40 + i;
+    const x = -wide + ((i + (row % 2 ? 0.75 : 0.25)) / many) * wide * 2;
+    return [x + (own(n, 1) - 0.5) * 0.12, own(n, 2), z];
+  });
+})
+  .flat()
+  .filter(([x, , z]) => Math.hypot(x, z) > 1.55);
+/** The robot says something once, and it gets to all of them: they stand up as it passes. */
+const reach: Form = (pen, t, spin) => {
+  const [seconds, far] = [3.4, 8.2];
+  const said = t + abs(spin) * 0.5;
+  pen.start();
+  for (const [x, late, z] of CROWD) {
+    const away = Math.hypot(x, z) + late * 0.35;
+    // How long ago it passed, in metres. Before the first time they are hardly there.
+    const past = ((said / seconds) % 1) * far - away;
+    const up = smooth(-0.3, 0.15, past) * smooth(2.4, 0.3, past);
+    const heard = smooth(-0.3, 0.3, (said / seconds) * far - away);
+    const high = 0.045 + 0.05 * late + up * (0.42 + 0.2 * late);
+    const lit = mix(0.16, 0.5, heard) + up * 0.95;
+    pen.line([x, 0.05, z], [x, 0.05 + high, z], lit, up, 0.034);
+  }
+  const now = (said % seconds) / seconds;
+  pen.loud = smooth(0, 0.05, now) * smooth(0.3, 0.12, now) * tone(floor(t * 9));
+};
+
 /** Step after step, each holding on to the next, round and round. */
 const chain: Form = (pen, t, spin) => {
   const [all, r, long, wide] = [22, 2.2, 0.27, 0.13];
@@ -632,6 +665,7 @@ export const forms = {
   film,
   scores,
   tools,
+  reach,
   noise,
   graph,
   pages,
