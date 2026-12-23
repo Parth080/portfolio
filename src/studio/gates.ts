@@ -12,7 +12,7 @@ import {
   Vector3,
 } from "three/webgpu";
 import { block, Model } from "./shapes";
-import { between, GATE, type Shot } from "./shots";
+import { between, GATE, type Screen, type Shot } from "./shots";
 import { LAMP, type Skins } from "./skins";
 
 /** Where a frame is on the page, in pixels: its left post, and the beam on top. */
@@ -87,8 +87,8 @@ export class Gates {
     return new Mesh(this.plane, material);
   }
 
-  size(work: Shot, aspect: number) {
-    this.apart = between(work, aspect);
+  size(work: Shot, screen: Screen) {
+    this.apart = between(work, screen);
   }
 
   private z(i: number, walk: number) {

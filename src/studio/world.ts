@@ -147,7 +147,7 @@ export class World {
         text: screen.texts[mark.shot] ?? 0,
       });
     });
-    this.gates.size(take("work", 0, screen), w / h);
+    this.gates.size(take("work", 0, screen), screen);
     this.paper.tall = screen.tall;
     this.gather(screen);
     this.renderer.setPixelRatio(ratio);
