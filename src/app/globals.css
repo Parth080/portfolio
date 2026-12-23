@@ -750,7 +750,25 @@
   }
 }
 .career-role {
+  /* In the list: who and when on the left, what on the right. */
+  @media (min-width: 60rem) {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-content: start;
+    gap: 0 4rem;
+    & > .career-did {
+      grid-area: 1 / 2 / span 4;
+      margin-top: 0.7em;
+    }
+  }
   @variant walk {
+    display: block;
+    & > .career-did {
+      margin-top: 1.5em;
+      @media (max-aspect-ratio: 9 / 10) {
+        margin-top: 0.8em;
+      }
+    }
     grid-area: 1 / 1;
     /* Until the scene runs only the first one is there. */
     &:not(:first-child) {
