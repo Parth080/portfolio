@@ -310,7 +310,7 @@ const takes = {
 /** How far things reach to the left of the robot's middle, in metres: its head, its arms, and the page it reads. */
 const HEAD = 1.12;
 const ARMS = 1.46;
-const SHRUG = 1.75;
+const SHRUG = 2.05;
 const PAPER = 2.3;
 /** On upright screens the figures hang in the air between the text and the robot. */
 const hung: Stand = { hangs: true, wide: 0.86, high: 0.125, far: 5 };
