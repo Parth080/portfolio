@@ -49,9 +49,9 @@ export const story: readonly Scene[] = [
     does: "I make faces match every word.",
     told: [
       {
-        did: "Audio-driven facial synthesis: phonemes become visemes, every 40 ms of sound drives a frame, and 40% less temporal jitter keeps the face steady in between.",
+        did: "I train models that make lips follow a voice. Every sound gets the right mouth shape, 25 times a second, and the face stays steady, with 40% less jitter.",
         figure: "35%",
-        label: "Higher lip-sync fidelity",
+        label: "Better match between lips and voice",
       },
     ],
   },
@@ -193,8 +193,8 @@ export const roles: Role[] = [
       },
       {
         what: "Lip-sync",
-        how: "Trained, fine-tuned and evaluated models across 10+ frameworks: 35% higher fidelity, 40% less temporal jitter.",
-        sign: "+35% fidelity",
+        how: "Trained, fine-tuned and evaluated models across 10+ frameworks: 35% better sync, 40% less jitter.",
+        sign: "35% better sync",
         form: "film",
       },
       {
