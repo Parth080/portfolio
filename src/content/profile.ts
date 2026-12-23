@@ -343,89 +343,13 @@ export const roles: Role[] = [
   },
 ];
 
-/**
- * What I build with: only things that can be installed, called or deployed. What I do with them is in the scenes.
- * `how` is one thing that came of each group.
- */
-export const skills: { group: string; how: string; items: string[] }[] = [
-  {
-    group: "Training",
-    how: "SFT, DPO and GRPO with LoRA and QLoRA, on language, vision and speech models.",
-    items: [
-      "PyTorch",
-      "Transformers",
-      "TRL",
-      "PEFT",
-      "bitsandbytes",
-      "TensorFlow",
-      "scikit-learn",
-    ],
-  },
-  {
-    group: "Inference",
-    how: "A 31B model in 4-bit: a third of the memory, the same overall accuracy.",
-    items: [
-      "vLLM",
-      "SGLang",
-      "ONNX Runtime",
-      "LLM Compressor",
-      "GPTQ",
-      "BentoML",
-      "Modal",
-    ],
-  },
-  {
-    group: "Media",
-    how: "20+ ComfyUI workflows in production, 100+ live sessions at 99.5% uptime.",
-    items: [
-      "ComfyUI",
-      "YOLO",
-      "PaddleOCR",
-      "Blender",
-      "Whisper",
-      "LiveKit",
-      "Pipecat",
-    ],
-  },
-  {
-    group: "Agents",
-    how: "Real-time tool calling across 8+ multimodal tools, vector pipelines for 10,000+ embeddings.",
-    items: [
-      "LangChain",
-      "CrewAI",
-      "MCP",
-      "Bedrock",
-      "Pinecone",
-      "FAISS",
-      "ChromaDB",
-    ],
-  },
-  {
-    group: "Code",
-    how: "Python and Go microservices, and a web platform for 1,000+ concurrent users.",
-    items: [
-      "Python",
-      "Go",
-      "C++",
-      "TypeScript",
-      "FastAPI",
-      "React",
-      "Next.js",
-      "Node.js",
-    ],
-  },
-  {
-    group: "Cloud",
-    how: "Dashboards on Amplify, Lambda and DynamoDB, serving 500+ transactions a day.",
-    items: [
-      "AWS",
-      "SageMaker",
-      "DynamoDB",
-      "GCP",
-      "Docker",
-      "GitHub Actions",
-      "PostgreSQL",
-      "MongoDB",
-    ],
-  },
+/** What I work with, told in sentences. The robot reads out what stands in [brackets]. */
+export const skills = [
+  "I train models in [PyTorch], [TensorFlow] and [scikit-learn], on data prepared with [pandas] and [NumPy].",
+  "I fine-tune them with [Transformers], [TRL], [PEFT] and [bitsandbytes], using [LoRA], [QLoRA], [DPO] and [GRPO].",
+  "I make them fast with [vLLM], [SGLang] and [ONNX Runtime], shrink them with [GPTQ] and [LLM Compressor], and serve them on [Modal] and [BentoML].",
+  "I make images, video and sound with [ComfyUI], [Blender] and [FFmpeg], read them with [YOLO], [PaddleOCR] and [Whisper], and run live voice on [LiveKit] and [Pipecat].",
+  "I build agents with [LangChain], [CrewAI], [MCP] and [Amazon Bedrock], and let them look things up in [Pinecone], [FAISS] and [ChromaDB].",
+  "I write [Python], [TypeScript], [JavaScript], [Go], [C++] and [SQL], and build apps with [FastAPI], [React], [Next.js], [Node.js] and [Tailwind CSS].",
+  "I ship with [Docker] and [GitHub Actions] to [AWS] and [GCP], from [Lambda] to [SageMaker], and keep data in [PostgreSQL], [MongoDB], [MySQL], [Firebase] and [DynamoDB].",
 ];

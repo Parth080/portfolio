@@ -1095,61 +1095,28 @@
 }
 .skills-list {
   display: grid;
-  gap: clamp(1.75rem, 4svh, 2.75rem);
-  margin-top: clamp(2.25rem, 5.5svh, 3.75rem);
+  gap: clamp(1.1rem, 2.8svh, 1.75rem);
+  margin-top: clamp(2rem, 5svh, 3.5rem);
+  color: var(--color-muted);
+  font-size: clamp(1.25rem, 1.02rem + 0.68vw, 1.625rem);
+  line-height: 1.42;
+  letter-spacing: -0.012em;
+  text-wrap: pretty;
   @media (min-width: 60rem) and (min-aspect-ratio: 9 / 10) {
-    width: 60%;
+    width: 59%;
   }
   @variant calm {
     width: auto;
-  }
-}
-.skills-group {
-  @media (min-width: 48rem) {
-    display: grid;
-    grid-template-columns: 6.5rem 1fr;
-    align-items: baseline;
-    gap: 0 1.5rem;
-  }
-}
-/* Lights up while the robot reads from its group. */
-.skills-name {
-  color: var(--color-muted);
-  font-size: 1.125rem;
-  font-weight: 540;
-  transition: color 320ms;
-  .skills-group:has([data-said]) > & {
-    color: var(--color-ink);
-  }
-}
-.skills-items {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.05em 0.8em;
-  font-size: clamp(1.3125rem, 1.05rem + 0.75vw, 1.75rem);
-  font-weight: 560;
-  line-height: 1.4;
-  letter-spacing: -0.02em;
-}
-.skills-how {
-  margin-top: 0.3rem;
-  color: var(--color-muted);
-  text-wrap: pretty;
-  @media (min-width: 48rem) {
-    grid-column: 2;
+    max-width: 46rem;
   }
 }
 .tool {
+  color: var(--color-ink);
+  font-weight: 580;
   white-space: nowrap;
-  transition:
-    color 240ms,
-    text-shadow 240ms;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .tool[data-said] {
+  transition: color 240ms;
+  &:hover {
     color: var(--color-lamp);
-    text-shadow: 0 0 1.4em rgb(255 200 145 / 0.9);
-    transition-duration: 60ms;
   }
 }
 

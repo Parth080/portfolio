@@ -163,6 +163,19 @@ describe("the story", () => {
       });
   });
 
+  it("reads out every tool once, with names that fit its display", () => {
+    const tool = /\[(.+?)\]/g;
+    const names = skills.flatMap((one) =>
+      [...one.matchAll(tool)].map(([, name]) => name),
+    );
+    expect(names.length).toBeGreaterThan(40);
+    expect(new Set(names).size).toBe(names.length);
+    for (const name of names) expect(name.length, name).toBeLessThan(16);
+    // A bracket that was left open would be on the page.
+    for (const one of skills)
+      expect(one.replace(tool, "")).not.toMatch(/[[\]]/);
+  });
+
   it("shows the number of the topic it is at, at every point of the research", () => {
     const own = MARKS.findIndex(({ shot }) => shot === "research");
     for (const screen of Object.values(screens)) {

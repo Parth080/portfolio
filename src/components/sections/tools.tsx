@@ -13,18 +13,18 @@ export function Tools() {
         What I build with
       </h2>
       <div className="skills-list">
-        {skills.map(({ group, how, items }) => (
-          <div key={group} className="skills-group">
-            <h3 className="skills-name">{group}</h3>
-            <ul className="skills-items">
-              {items.map((item) => (
-                <li key={item} data-say={item} className="tool">
-                  {item}
-                </li>
-              ))}
-            </ul>
-            <p className="skills-how">{how}</p>
-          </div>
+        {skills.map((sentence) => (
+          <p key={sentence}>
+            {sentence.split(/\[(.+?)\]/).map((part, i) =>
+              i % 2 ? (
+                <b key={part} data-say={part} className="tool">
+                  {part}
+                </b>
+              ) : (
+                part
+              ),
+            )}
+          </p>
         ))}
       </div>
     </section>
