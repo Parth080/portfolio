@@ -30,7 +30,7 @@ import { boxes, line, PRINT } from "./document";
 import { LAMP, ORANGE } from "./skins";
 
 /** The page in metres. */
-const [WIDE, HIGH] = [1.42, 1.92];
+const [WIDE, HIGH] = [1.3, 1.757];
 const { wide: PW, high: PH } = PRINT;
 
 /**
@@ -155,13 +155,17 @@ export class Paper {
       side: DoubleSide,
       transparent: true,
     });
-    const page = vec3(0.86, 0.85, 0.83).mul(mix(0.1, 0.34, past));
-    material.colorNode = page.mul(seen.r.mul(0.93).oneMinus());
+    // Dark until it has been read. From then on it shines a little by itself, or its ink would be hard to make out.
     const box = seen.g.mul(step(0.01, seen.b)).mul(step(seen.b, this.read));
-    material.emissiveNode = color(new Color(ORANGE))
-      .mul(box.mul(1.1))
-      .add(color(new Color(LAMP)).mul(band.mul(1.5)))
-      .add(page.mul(past.mul(0.16)).mul(seen.r.mul(0.93).oneMinus()));
+    const page = mix(
+      vec3(0.94, 0.925, 0.9).mul(seen.r.mul(0.95).oneMinus()),
+      color(new Color(ORANGE)),
+      box,
+    );
+    material.colorNode = page.mul(mix(0.16, 0.3, past));
+    material.emissiveNode = page
+      .mul(mix(0.012, 0.5, past))
+      .add(color(new Color(LAMP)).mul(band.mul(1.5)));
     material.opacityNode = this.there;
     this.sheet = new Mesh(plane, material);
     this.sheet.castShadow = true;
@@ -228,8 +232,8 @@ export class Paper {
     const away = 1 - paper;
     const t = this.time.value;
     group.position.set(
-      (tall ? 0.02 : -0.98) - away * 0.5,
-      (tall ? 1.5 : 1.86) - away * 1.5 + Math.sin(t * 0.9) * 0.018,
+      (tall ? 0.02 : -1.12) - away * 0.5,
+      (tall ? 1.5 : 2.5) - away * 1.5 + Math.sin(t * 0.9) * 0.018,
       tall ? 1.7 : 1.5,
     );
     group.rotation.set(
