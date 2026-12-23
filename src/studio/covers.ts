@@ -71,6 +71,8 @@ export class Covers {
       this.group.add(mesh);
       const one = { picture, mesh, print, on };
       const develop = async () => {
+        // Safari calls a picture loaded before it is decoded, and a copy made by then is empty.
+        await picture.decode();
         const image = await createImageBitmap(picture, {
           resizeWidth: 1024,
           resizeHeight: 640,
