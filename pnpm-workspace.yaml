@@ -1,0 +1,5 @@
+# Skip package versions younger than a day: most malicious releases are pulled within hours.
+minimumReleaseAge: 1440
+onlyBuiltDependencies:
+  - sharp
+  - esbuild

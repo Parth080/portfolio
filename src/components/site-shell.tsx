@@ -1,0 +1,26 @@
+import type { ReactNode } from "react";
+import { story } from "@/content/profile";
+import { SiteHeader } from "./site-header";
+import { SmoothScroll } from "./smooth-scroll";
+import { Studio } from "./studio/studio";
+
+/** The giant figures: one for each scene of the story, and one for pages that don't exist. See MARKS in src/studio/shots.ts. */
+const figures = [...story.map(({ figure }) => figure), "404"];
+
+/** What every public page has around it. */
+export function SiteShell({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <a
+        href="#main"
+        className="button button-solid fixed top-3 left-3 z-50 -translate-y-20 focus:translate-y-0"
+      >
+        Skip to content
+      </a>
+      <Studio figures={figures} />
+      <SmoothScroll />
+      <SiteHeader />
+      <main id="main">{children}</main>
+    </>
+  );
+}

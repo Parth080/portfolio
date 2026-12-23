@@ -1,0 +1,938 @@
+@import "tailwindcss";
+
+/* A dark studio and white light. The only strong colour stands in the picture. */
+@custom-variant touch (@media (hover: none));
+/* Upright screens have the text on top and the picture under it. Has to match screenOf() in src/studio/stage.ts. */
+@custom-variant upright (@media (max-aspect-ratio: 9 / 10));
+/* A phone held sideways, or a window about as low. */
+@custom-variant low (@media (max-height: 34rem) and (min-width: 35rem));
+/* The 3D scene runs, or is about to. Has to match STILL in src/studio/shots.ts. */
+@custom-variant lively {
+  @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+    @media (min-height: 34.01rem) or (max-width: 34.99rem) {
+      :root:not(:has(.studio[data-live="picture"])) & {
+        @slot;
+      }
+    }
+  }
+}
+/* It doesn't: less motion wished for, no room, no 3D, or no scripts. Pictures of the robot stand in the page instead. */
+@custom-variant calm {
+  @media (prefers-reduced-motion: reduce) {
+    @slot;
+  }
+  @media (max-height: 34rem) and (min-width: 35rem) {
+    @slot;
+  }
+  @media (scripting: none) {
+    @slot;
+  }
+  :root:has(.studio[data-live="picture"]) & {
+    @slot;
+  }
+}
+
+@theme static {
+  --color-ground: #06080c;
+  --color-night: #030406;
+  --color-raised: #11151d;
+  --color-line: #272e3b;
+  --color-field: #6b7689;
+  --color-ink: #f5f6f8;
+  --color-muted: #aeb6c3;
+  --color-dark: #07090d;
+  --color-lamp: #ffe3c6;
+  --color-link: #ffe3c6;
+  --color-danger: #ffac9a;
+  --color-good: #cfdcf2;
+
+  --font-sans: var(--font-mona), ui-sans-serif, system-ui, sans-serif;
+
+  --text-display: clamp(2.625rem, 1.6rem + 4.2vw, 5.75rem);
+  --text-display--line-height: 0.98;
+  --text-title: clamp(1.875rem, 1.4rem + 1.9vw, 3.125rem);
+  --text-title--line-height: 1.04;
+  --text-heading: clamp(1.375rem, 1.2rem + 0.7vw, 1.875rem);
+  --text-heading--line-height: 1.18;
+  --text-lead: clamp(1.125rem, 1.05rem + 0.35vw, 1.375rem);
+  --text-lead--line-height: 1.42;
+
+  --ease-settle: cubic-bezier(0.2, 0.7, 0.1, 1);
+}
+
+@layer base {
+  html {
+    scroll-padding-top: 5.5rem;
+    color-scheme: dark;
+    background: var(--color-ground);
+    -webkit-text-size-adjust: 100%;
+  }
+  /* The sections the header links to bring their own room for the header, so they start right at the top. */
+  section[id] {
+    scroll-margin-top: -5.5rem;
+  }
+  /* The pointer is over something that answers. */
+  html[data-touchable] {
+    cursor: pointer;
+  }
+  body {
+    color: var(--color-ink);
+    font-size: 1.0625rem;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  /* On the body this would not stop phones from making the page wider. */
+  main {
+    overflow-x: clip;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  ::selection {
+    background: var(--color-lamp);
+    color: var(--color-dark);
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-lamp);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+  button:not(:disabled),
+  select {
+    cursor: pointer;
+  }
+}
+
+@utility display {
+  font-stretch: 112%;
+  font-weight: 540;
+  letter-spacing: -0.045em;
+}
+
+@utility shell {
+  width: 100%;
+  max-width: 110rem;
+  margin-inline: auto;
+  padding-inline: clamp(1.25rem, 5.4vw, 6rem);
+}
+
+@utility button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 3.125rem;
+  padding: 0.55rem clamp(1rem, 4.6vw, 1.4rem);
+  border-radius: 0.875rem;
+  font-weight: 570;
+  line-height: 1.2;
+  white-space: nowrap;
+  transition:
+    background-color 180ms,
+    color 180ms,
+    box-shadow 180ms;
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+@utility button-solid {
+  background: var(--color-ink);
+  color: var(--color-dark);
+  &:hover:not(:disabled) {
+    background: var(--color-lamp);
+    box-shadow: 0 0 2.5rem rgb(255 227 198 / 0.35);
+  }
+}
+@utility button-line {
+  background: rgb(20 24 33 / 0.72);
+  box-shadow: inset 0 0 0 1px rgb(226 233 245 / 0.22);
+  &:hover:not(:disabled) {
+    background: rgb(44 51 66 / 0.85);
+    box-shadow: inset 0 0 0 1px rgb(226 233 245 / 0.5);
+  }
+}
+
+@utility panel {
+  padding: clamp(1.4rem, 1rem + 1.6vw, 2.25rem);
+  border-radius: 1.5rem;
+  background: #0f1219;
+  box-shadow: inset 0 1px 0 rgb(226 233 245 / 0.16);
+}
+@utility field {
+  display: block;
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--color-field);
+  border-radius: 0.75rem;
+  background: var(--color-night);
+  color: var(--color-ink);
+  &[aria-invalid] {
+    border-color: var(--color-danger);
+    box-shadow: 0 0 0 1px var(--color-danger);
+  }
+}
+
+/* Text that stands directly on the picture gets its own patch of darkness. */
+@utility shade {
+  position: relative;
+  isolation: isolate;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: var(--shade-reach, -4rem -7rem);
+    z-index: -1;
+    background: radial-gradient(
+      closest-side,
+      rgb(4 6 10 / var(--shade, 0.8)),
+      rgb(4 6 10 / calc(var(--shade, 0.8) * 0.8)) 60%,
+      transparent
+    );
+    pointer-events: none;
+  }
+}
+
+/* ---- The room. Fixed behind everything; pages scroll over it. */
+.studio {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: 100lvh;
+  overflow: hidden;
+  view-transition-name: studio;
+  background: #050609;
+}
+.studio > canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 500ms;
+}
+.studio[data-live] > canvas {
+  opacity: 1;
+}
+/* The robot in the dark, before the light comes on. The 3D scene starts exactly where this is: see robotOf() in
+   src/studio/stage.ts. Without 3D the light is on right away. */
+.hero-robot {
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: calc(50% + 22vw);
+  height: min(94.5svh, 60vw);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background: center / contain no-repeat url("/studio/dark.webp");
+  @variant upright {
+    position: relative;
+    top: auto;
+    left: 50%;
+    flex: 1;
+    min-height: 19rem;
+    max-height: 118vw;
+    margin-top: 0.5rem;
+    translate: -50%;
+  }
+  /* All of it under the header. */
+  @variant low {
+    top: calc(50% + 1.75rem);
+    height: min(100svh - 5rem, 60vw);
+  }
+  @variant calm {
+    background-image: url("/studio/lit.webp");
+  }
+}
+:root:has(.studio:is([data-live="webgpu"], [data-live="webgl2"])) .hero-robot {
+  opacity: 0;
+  transition: opacity 300ms 500ms;
+}
+/* For what only works with scripts. */
+@media (scripting: none) {
+  .scripted.scripted {
+    display: none;
+  }
+}
+
+/* ---- Header */
+.site-header {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 40;
+  view-transition-name: site-header;
+  pointer-events: none;
+  & a {
+    pointer-events: auto;
+  }
+  /* Whatever scrolls by underneath fades out behind it. */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 -1.5rem;
+    z-index: -1;
+    background: linear-gradient(
+      rgb(7 9 14 / 0.92),
+      rgb(7 9 14 / 0.62) 58%,
+      rgb(7 9 14 / 0.2) 82%,
+      transparent
+    );
+    animation: appear linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 3rem;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+/* A small lamp under the part of the page that is on screen. */
+.nav-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 2.75rem;
+  padding-inline: clamp(0.5rem, 2.4vw, 1.125rem);
+  font-size: clamp(0.875rem, 3.7vw, 1rem);
+  font-weight: 520;
+  &::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: 0.2rem;
+    width: 1rem;
+    height: 3px;
+    border-radius: 3px;
+    background: var(--color-lamp);
+    box-shadow: 0 0 0.75rem 1px rgb(255 214 170 / 0.75);
+    opacity: 0;
+    translate: -50% 0;
+    scale: 0.2 1;
+    transition:
+      opacity 260ms,
+      scale 420ms var(--ease-settle);
+  }
+  &:hover::after,
+  &[aria-current]::after {
+    opacity: 1;
+    scale: 1 1;
+  }
+}
+
+/* ---- Opening */
+.hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 100svh;
+  padding-block: 7rem 6rem;
+  @variant upright {
+    justify-content: flex-start;
+    padding-block: 5.5rem 1rem;
+  }
+  @variant low {
+    padding-block: 5rem 1.5rem;
+  }
+}
+.hero-name {
+  margin-left: -0.05em;
+  font-size: min(10.6vw, 23svh);
+  line-height: 0.88;
+  letter-spacing: -0.058em;
+  @variant upright {
+    font-size: min(13.6vw, 11svh);
+    line-height: 0.95;
+  }
+  @variant low {
+    font-size: min(10.6vw, 19svh);
+  }
+}
+/* On upright screens the name fits on one line. */
+.hero-name > span {
+  display: block;
+  @variant upright {
+    display: inline;
+  }
+}
+
+/* ---- What I do, and what came of it: one scene each, with the figure standing on the floor. */
+.scene {
+  @variant lively {
+    height: 230svh;
+    view-timeline: --scene;
+  }
+}
+.scene-view {
+  position: relative;
+  min-height: 100svh;
+  padding-block: max(5.5rem, 15svh) 2rem;
+  @variant upright {
+    padding-top: 5.5rem;
+  }
+  @variant calm {
+    display: grid;
+    align-content: center;
+    gap: 2.5rem 4vw;
+    min-height: 0;
+    padding-block: 4rem;
+    @media (min-aspect-ratio: 9 / 10) {
+      grid-template-columns: minmax(0, 1fr) min(44vw, 90svh, 44rem);
+    }
+  }
+}
+.scene > .scene-view {
+  @variant lively {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+  }
+}
+.scene-text {
+  width: min(100%, 39vw, 40rem);
+  @variant upright {
+    width: 100%;
+  }
+  @variant calm {
+    align-self: end;
+    width: auto;
+  }
+}
+/* The text gets smaller with the height of the window too, so that the figure keeps its room. */
+.scene-does {
+  font-size: min(clamp(1.8rem, 1.2rem + 2.75vw, 4.25rem), max(1.8rem, 6.6svh));
+  line-height: 1;
+  @variant upright {
+    font-size: clamp(1.8rem, 9vw, 3.5rem);
+  }
+}
+.scene-did {
+  max-width: 32rem;
+  margin-top: 0.95em;
+  font-size: min(
+    clamp(1.0625rem, 0.95rem + 0.5vw, 1.4375rem),
+    max(1.0625rem, 2.5svh)
+  );
+  line-height: 1.42;
+}
+/* Both only exist without the 3D scene, which has a figure and a robot of its own. */
+.scene-figure,
+.scene-robot {
+  display: none;
+  @variant calm {
+    display: block;
+  }
+}
+.scene-figure {
+  font-size: min(12.5vw, 26svh, 13rem);
+  font-stretch: 112%;
+  font-weight: 640;
+  line-height: 0.75;
+  letter-spacing: -0.06em;
+  @variant upright {
+    font-size: 29vw;
+  }
+}
+.scene-robot {
+  grid-area: 1 / 2 / 3 / 3;
+  align-self: center;
+  aspect-ratio: 1;
+  background: center / contain no-repeat;
+  @variant upright {
+    grid-area: auto;
+    margin-inline: -4vw;
+  }
+}
+@supports (animation-timeline: view()) {
+  .scene .scene-text {
+    @variant lively {
+      animation:
+        arrive linear backwards,
+        leave linear forwards;
+      animation-timeline: --scene, --scene;
+      animation-range:
+        entry 62% contain 5%,
+        contain 93% exit 22%;
+    }
+  }
+  .word {
+    @variant lively {
+      animation: say linear both;
+      animation-timeline: --scene;
+      animation-range: contain calc(5% + var(--i) * 1.3%) contain
+        calc(14% + var(--i) * 1.3%);
+    }
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 5rem;
+  }
+}
+@keyframes leave {
+  to {
+    opacity: 0;
+    translate: 0 -5rem;
+  }
+}
+@keyframes say {
+  from {
+    opacity: 0.26;
+  }
+}
+
+/* What is being read out, word by word. A line takes 1.9 seconds, see src/studio/speech.ts. */
+.voice {
+  margin-top: min(1.5rem, 2.7svh);
+  margin-left: -0.35rem;
+  padding: 0.35rem;
+  border-radius: 0.6rem;
+  font-size: min(
+    clamp(1.0625rem, 0.95rem + 0.5vw, 1.4375rem),
+    max(1.0625rem, 2.5svh)
+  );
+  line-height: 1.35;
+  text-align: start;
+}
+.voice-written {
+  display: block;
+  font-size: 1.5em;
+}
+.voice-again {
+  display: block;
+  margin-top: 0.5rem;
+  font-size: 1rem;
+  color: var(--color-muted);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+.voice:hover .voice-again {
+  color: var(--color-ink);
+}
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .voice-word {
+    animation: spoken 600ms calc(900ms + var(--k) * 1900ms) ease-out both;
+  }
+}
+@keyframes spoken {
+  from {
+    opacity: 0.3;
+  }
+}
+
+/* ---- Rows and words that light up while the robot reads them. */
+.row {
+  position: relative;
+  &::before {
+    content: "";
+    position: absolute;
+    top: 2.6rem;
+    bottom: 2.6rem;
+    left: -1.5rem;
+    width: 3px;
+    border-radius: 3px;
+    background: var(--color-lamp);
+    box-shadow: 0 0 0.75rem 1px rgb(255 214 170 / 0.6);
+    opacity: 0;
+    scale: 1 0.2;
+    transition:
+      opacity 300ms,
+      scale 500ms var(--ease-settle);
+    @media (max-width: 47.99rem) {
+      left: -0.75rem;
+    }
+  }
+  &[data-said]::before {
+    opacity: 1;
+    scale: 1 1;
+  }
+}
+.tool {
+  transition:
+    color 240ms,
+    text-shadow 240ms;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tool[data-said] {
+    color: var(--color-lamp);
+    text-shadow: 0 0 1.4em rgb(255 200 145 / 0.9);
+    transition-duration: 60ms;
+  }
+}
+
+/* ---- Projects: a grid, or where there is room, covers that stand around the robot. */
+.project {
+  display: block;
+  outline-offset: 0.5rem;
+}
+.project-cover {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-radius: 1.125rem;
+  background: var(--color-raised);
+}
+.project-about {
+  margin-top: 1.4rem;
+}
+.project-open {
+  display: none;
+}
+.project-list {
+  display: grid;
+  gap: 4rem;
+  @media (min-width: 48rem) {
+    grid-template-columns: 1fr 1fr;
+    gap: 5.5rem clamp(2rem, 4vw, 4rem);
+  }
+}
+.carousel-view {
+  padding-block: 7rem;
+}
+.carousel-ticks {
+  display: none;
+}
+/* Has to match RING in src/studio/shots.ts. Without 3D it stays a list. */
+@media (min-width: 60rem) and (min-height: 34.01rem) and (
+    min-aspect-ratio: 9 / 10
+  ) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  :root:not(:has(.studio[data-live="picture"])) {
+    & .carousel {
+      height: calc(100svh + var(--count) * 72svh);
+    }
+    & .carousel-view {
+      position: sticky;
+      top: 0;
+      height: 100svh;
+      padding-block: max(6.5rem, 15svh) 2rem;
+    }
+    & .carousel .project-list {
+      display: block;
+    }
+    & .carousel .project-cover {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 46vw;
+      border-radius: 1.6vw;
+      box-shadow: 0 0 5vw rgb(150 180 255 / 0.1);
+      /* The same lit edge the scene draws around the others. */
+      &::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border: 0.18vw solid rgb(255 227 198 / 0.6);
+        border-radius: inherit;
+      }
+      transform-origin: 0 0;
+      visibility: hidden;
+      opacity: 0;
+    }
+    & .carousel .project-about {
+      position: absolute;
+      top: 44svh;
+      width: 26vw;
+      max-width: 28rem;
+      margin: 0;
+    }
+    & .carousel li:not(:first-child) .project-about {
+      opacity: 0;
+    }
+    & .carousel .project-open {
+      display: inline-flex;
+      margin-top: 1.9rem;
+    }
+    & .carousel .project:focus-visible {
+      outline: none;
+      & .project-open {
+        outline: 3px solid var(--color-lamp);
+        outline-offset: 3px;
+      }
+    }
+    & .carousel-ticks {
+      position: absolute;
+      bottom: 7svh;
+      display: flex;
+      gap: 0.5rem;
+    }
+  }
+}
+.carousel-tick {
+  width: 1.75rem;
+  height: 3px;
+  border-radius: 3px;
+  background: color-mix(
+    in oklab,
+    var(--color-lamp) calc(var(--near, 0) * 100%),
+    var(--color-line)
+  );
+  box-shadow: 0 0 0.75rem 1px rgb(255 214 170 / calc(var(--near, 0) * 0.7));
+}
+
+/* ---- One project */
+.project-head {
+  display: grid;
+  align-content: center;
+  gap: 3rem;
+  min-height: 100svh;
+  padding-block: 7rem 4rem;
+  & > .project-cover {
+    align-self: center;
+    -webkit-box-reflect: below 0.75rem
+      linear-gradient(transparent 62%, rgb(0 0 0 / 0.3));
+  }
+  @media (min-width: 60rem) {
+    grid-template-columns: minmax(0, 1fr) min(52vw, 84svh);
+    gap: 4rem;
+  }
+}
+.project-title {
+  font-size: clamp(2.5rem, 1.6rem + 3vw, 4.75rem);
+  line-height: 0.98;
+  overflow-wrap: break-word;
+}
+.project-result {
+  margin-top: 0.16em;
+  font-size: clamp(3.75rem, 2.4rem + 5vw, 8rem);
+  line-height: 0.76;
+  -webkit-box-reflect: below 0.02em
+    linear-gradient(transparent 45%, rgb(0 0 0 / 0.26));
+}
+/* Long texts get a calm ground. */
+.project-text {
+  position: relative;
+  margin-top: 8rem;
+  background: var(--color-ground);
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -8rem 0 100%;
+    background: linear-gradient(transparent, var(--color-ground));
+    pointer-events: none;
+  }
+}
+.project-next {
+  position: relative;
+  isolation: isolate;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0 calc(50% - 50vw);
+    z-index: -1;
+    background: linear-gradient(var(--color-ground) 45%, transparent);
+  }
+  display: grid;
+  align-items: center;
+  gap: 2rem;
+  padding-block: 5rem;
+  outline-offset: -0.5rem;
+  @media (min-width: 60rem) {
+    grid-template-columns: minmax(0, 1fr) 30vw;
+    padding-block: 7rem;
+  }
+  & .project-cover {
+    display: block;
+    transition: transform 500ms var(--ease-settle);
+  }
+  &:hover .project-cover {
+    transform: translateX(-1rem) scale(1.02);
+  }
+}
+
+/* ---- Moving between pages: the room never stops, the cover carries across, the words change over. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(studio) {
+  z-index: -1;
+  animation: none;
+}
+::view-transition-old(studio) {
+  display: none;
+}
+::view-transition-new(studio) {
+  animation: none;
+}
+/* Its background would hide the room. What stands in the page fades by itself: see PageFade. */
+::view-transition-group(root) {
+  display: none;
+}
+::view-transition-old(.page) {
+  animation: 240ms ease-out both vanish;
+}
+::view-transition-new(.page) {
+  animation: 460ms 180ms ease-out both appear;
+}
+@keyframes vanish {
+  to {
+    opacity: 0;
+  }
+}
+::view-transition-group(.morph) {
+  z-index: 1;
+  animation-duration: 760ms;
+  animation-timing-function: var(--ease-settle);
+}
+::view-transition-group(site-header) {
+  animation: none;
+  z-index: 100;
+}
+::view-transition-old(site-header) {
+  display: none;
+}
+::view-transition-new(site-header) {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    /* biome-ignore lint/complexity/noImportantStyles: React sets these inline */
+    animation-duration: 0s !important;
+    /* biome-ignore lint/complexity/noImportantStyles: React sets these inline */
+    animation-delay: 0s !important;
+  }
+}
+
+/* ---- Project write-ups. */
+.prose {
+  max-width: 42rem;
+  font-size: 1.1875rem;
+  line-height: 1.7;
+}
+.prose > * + * {
+  margin-top: 1.2em;
+}
+.prose h2 {
+  margin-top: 2em;
+  font-size: clamp(1.8rem, 1.5rem + 1.1vw, 2.5rem);
+  font-stretch: 112%;
+  font-weight: 560;
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+}
+.prose > h2:first-child {
+  margin-top: 0;
+}
+.prose h3 {
+  margin-top: 1.8em;
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.prose a {
+  color: var(--color-link);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.prose ul,
+.prose ol {
+  padding-inline-start: 1.4em;
+}
+.prose ul {
+  list-style: disc;
+}
+.prose ol {
+  list-style: decimal;
+}
+.prose li + li {
+  margin-top: 0.4em;
+}
+.prose li::marker {
+  color: var(--color-link);
+}
+.prose strong {
+  font-weight: 600;
+}
+.prose blockquote {
+  padding: 1.1em 1.4em;
+  border-radius: 0.9rem;
+  background: var(--color-raised);
+}
+.prose img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.9rem;
+}
+.prose hr {
+  border-color: var(--color-line);
+}
+.prose :not(pre) > code {
+  padding: 0.12em 0.38em;
+  border-radius: 0.35em;
+  background: var(--color-raised);
+  font-size: 0.86em;
+  overflow-wrap: anywhere;
+}
+.prose pre {
+  overflow-x: auto;
+  padding: 1.15rem 1.35rem;
+  border-radius: 0.9rem;
+  /* biome-ignore lint/complexity/noImportantStyles: the highlighter sets its own inline */
+  background: var(--color-raised) !important;
+  font-size: 0.9375rem;
+  line-height: 1.65;
+}
+.prose .table-scroll {
+  overflow-x: auto;
+}
+.prose table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.prose th,
+.prose td {
+  padding: 0.7rem 1rem 0.7rem 0;
+  border-bottom: 1px solid var(--color-line);
+  text-align: start;
+}
+.prose th {
+  font-weight: 600;
+}
+
+/* ---- Contact: the form is what the robot looks over. */
+.contact {
+  display: grid;
+  align-content: end;
+  gap: 2.5rem 4rem;
+  min-height: 100svh;
+  padding-block: 7rem 1.5rem;
+  @media (min-width: 64rem) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 32rem);
+    align-items: center;
+  }
+}
+.contact-form {
+  position: relative;
+  margin-top: 21rem;
+  /* As much as the form leaves, so that all of it fits on the screen. */
+  @media (min-width: 64rem) {
+    margin-top: clamp(11rem, 100svh - 35.6rem, 26rem);
+  }
+}
+/* The upper part of the picture: from the neck to the top of the display. */
+.contact-form::before {
+  @variant calm {
+    content: "";
+    position: absolute;
+    inset: auto 0 100%;
+    height: 15rem;
+    background: url("/studio/lit.webp") 50% 10.7% / auto 236.4% no-repeat;
+  }
+}
+.contact-form {
+  @variant calm {
+    margin-top: 14rem;
+  }
+}
+.contact-form textarea {
+  height: clamp(6.25rem, 17svh, 10rem);
+}

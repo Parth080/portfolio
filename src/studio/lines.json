@@ -1,0 +1,42 @@
+{
+  "hello": [
+    {
+      "text": "Hi, I’m Parth."
+    },
+    {
+      "text": "I build AI that speaks."
+    },
+    {
+      "text": "Nice to meet you."
+    },
+    {
+      "text": "Scroll down, I’ll show you."
+    }
+  ],
+  "read": [
+    {
+      "written": "$49.99",
+      "text": "forty-nine dollars and ninety-nine cents"
+    },
+    {
+      "written": "Dr. Lee",
+      "text": "Doctor Lee"
+    },
+    {
+      "written": "3.5 km",
+      "text": "three point five kilometers"
+    },
+    {
+      "written": "7:45 PM",
+      "text": "seven forty-five p.m."
+    },
+    {
+      "written": "Dec 24",
+      "text": "December twenty-fourth"
+    },
+    {
+      "written": "98.6 °F",
+      "text": "ninety-eight point six degrees Fahrenheit"
+    }
+  ]
+}

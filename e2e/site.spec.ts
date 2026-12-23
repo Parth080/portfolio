@@ -1,0 +1,407 @@
+/** The public pages, as visitors with different screens and devices get them. */
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import sharp from "sharp";
+
+/** Collects anything the page complains about. `allow` skips complaints a test provokes on purpose. */
+function listen(page: Page, allow = /^$/) {
+  const complaints: string[] = [];
+  page.on("pageerror", (e) => complaints.push(e.message));
+  page.on("console", (m) => {
+    if (m.type() === "error" && !allow.test(m.text()))
+      complaints.push(m.text());
+  });
+  return complaints;
+}
+
+/** The 3D scene has taken over from the picture. */
+const live = (page: Page) =>
+  expect(
+    page.locator(".studio:is([data-live=webgpu], [data-live=webgl2]) > canvas"),
+  ).toBeVisible({ timeout: 20_000 });
+
+/** Scrolls to where something is in the middle of the window. */
+const toMiddle = (thing: Locator) =>
+  thing.evaluate((e) => {
+    const { top, height } = e.getBoundingClientRect();
+    scrollTo({
+      top: top + scrollY + (height - innerHeight) / 2,
+      behavior: "instant",
+    });
+  });
+
+const projects = (page: Page) => page.locator("#projects a.project");
+/** The robot has turned this project to the front: its cover and its text can be seen in full. */
+async function facing(project: Locator) {
+  await expect(project.locator("[data-cover]")).toBeInViewport({ ratio: 0.9 });
+  await expect(project.locator("[data-about]")).toHaveCSS("opacity", "1");
+  await expect(project.locator("[data-about]")).toHaveCSS(
+    "pointer-events",
+    "auto",
+  );
+}
+/** Scrolls until a project is the one in front. */
+const turnTo = (page: Page, index: number) =>
+  page.locator("#projects").evaluate((section, i) => {
+    const { top, height } = section.getBoundingClientRect();
+    const last = section.querySelectorAll("a.project").length - 1;
+    scrollTo({
+      top: top + scrollY + (i / last) * (height - innerHeight),
+      behavior: "instant",
+    });
+  }, index);
+
+/** Without the live scene every scene brings its own figure and picture, and takes no more room than those need. */
+async function standsStill(page: Page) {
+  const tall = await page
+    .locator(".scene")
+    .evaluateAll((all) =>
+      all.map((e) => e.getBoundingClientRect().height / innerHeight),
+    );
+  expect(tall.length).toBeGreaterThan(3);
+  for (const screens of tall) expect(screens).toBeLessThan(1.3);
+  for (const scene of await page.locator(".scene").all()) {
+    await expect(scene.locator(".scene-figure")).toBeVisible();
+    await expect(scene.locator(".scene-robot")).toBeVisible();
+    await expect(scene.locator(".scene-text")).toHaveCSS("opacity", "1");
+  }
+}
+
+test("the robot starts, and every scene has its say", async ({ page }) => {
+  const complaints = listen(page);
+  const pictures: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/studio/")) pictures.push(new URL(r.url()).pathname);
+  });
+  await page.goto("/");
+  await live(page);
+  const scenes = page.locator(".scene");
+  expect(await scenes.count()).toBeGreaterThan(3);
+  for (const scene of await scenes.all()) {
+    await toMiddle(scene);
+    await expect(scene.getByRole("heading")).toBeInViewport();
+    await expect(scene.locator(".scene-text")).toHaveCSS("opacity", "1");
+    // The figure stands in the room, not on the page.
+    await expect(scene.locator(".scene-figure")).toBeHidden();
+  }
+  for (const name of ["Where I did it", "What I build with", "Say hi"]) {
+    await toMiddle(page.getByRole("heading", { name }));
+    await expect(page.getByRole("heading", { name })).toBeInViewport();
+  }
+  // Only the picture it opens with. The others are for devices without 3D.
+  expect([...new Set(pictures)]).toEqual(["/studio/dark.webp"]);
+  expect(complaints).toEqual([]);
+});
+
+test("the links in the header land where their sections begin", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await live(page);
+  const menu = page.locator(".site-header");
+  for (const [link, id] of [
+    ["Projects", "projects"],
+    ["Experience", "experience"],
+    ["Contact", "contact"],
+  ]) {
+    await menu.getByRole("link", { name: link }).click();
+    const missedBy = () =>
+      page
+        .locator(`#${id}`)
+        .evaluate((e) => Math.abs(e.getBoundingClientRect().top));
+    await expect.poll(missedBy, { message: link }).toBeLessThan(1);
+    await expect(menu.getByRole("link", { name: link })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+  }
+});
+
+test("a project opens from its cover, and coming back lands in front of it", async ({
+  page,
+}) => {
+  const complaints = listen(page);
+  await page.goto("/");
+  await live(page);
+  const titles = await projects(page).locator("h3").allInnerTexts();
+  await turnTo(page, 2);
+  await facing(projects(page).nth(2));
+  const cover = await projects(page)
+    .nth(2)
+    .locator("[data-cover]")
+    .boundingBox();
+  if (!cover) throw new Error("The cover isn't on screen");
+  await page.mouse.click(cover.x + cover.width / 2, cover.y + cover.height / 2);
+  const title = page.getByRole("heading", { level: 1 });
+  await expect(title).toHaveText(titles[2]);
+  await page.getByRole("link", { name: "Next project" }).click();
+  await expect(title).toHaveText(titles[3]);
+  await page.getByRole("link", { name: "All projects" }).click();
+  await expect(page).toHaveURL(/\/#projects$/);
+  await facing(projects(page).nth(3));
+  // The browser's own button works as well.
+  await page.goBack();
+  await expect(title).toHaveText(titles[3]);
+  await page.goForward();
+  await expect(page).toHaveURL(/\/#projects$/);
+  await turnTo(page, 1);
+  await facing(projects(page).nth(1));
+  expect(complaints).toEqual([]);
+});
+
+test("the words change over during a change of pages, not after it", async ({
+  page,
+}) => {
+  // Stops every change of pages shortly before its end.
+  await page.addInitScript(() => {
+    const real = document.startViewTransition;
+    document.startViewTransition = function (
+      this: Document,
+      ...rest: Parameters<typeof real>
+    ) {
+      const change = Reflect.apply(real, this, rest) as ViewTransition;
+      change.ready.then(() => {
+        for (const a of document.getAnimations()) {
+          const { pseudoElement } = (a.effect ?? {}) as KeyframeEffect;
+          if (!pseudoElement?.startsWith("::view-transition")) continue;
+          a.pause();
+          a.currentTime = 700;
+        }
+        document.documentElement.dataset.stopped = "";
+      });
+      return change;
+    } as typeof real;
+  });
+  await page.goto("/projects");
+  await live(page);
+  const href = await page.locator("main li a").first().getAttribute("href");
+  await page.goto(href ?? "");
+  await live(page);
+  await page.getByRole("link", { name: "All projects" }).click();
+  await expect(page.locator("html[data-stopped]")).toBeAttached();
+  const heading = page.getByRole("heading", { name: "Projects", exact: true });
+  const box = await heading.boundingBox();
+  if (!box) throw new Error("The heading isn't there");
+  const { channels } = await sharp(
+    await page.screenshot({ clip: { ...box, width: 300 } }),
+  ).stats();
+  // White letters on the dark room.
+  expect(channels[0].max).toBeGreaterThan(200);
+});
+
+test("the covers stand in the same place however wide the window is", async ({
+  page,
+}) => {
+  const middles: number[] = [];
+  for (const [width, height] of [
+    [1200, 760],
+    [2200, 1200],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await live(page);
+    await turnTo(page, 1);
+    await facing(projects(page).nth(1));
+    const box = await projects(page)
+      .nth(1)
+      .locator("[data-cover]")
+      .boundingBox();
+    if (!box) throw new Error("The cover isn't on screen");
+    middles.push((box.x + box.width / 2) / width);
+  }
+  expect(middles[1]).toBeCloseTo(middles[0], 2);
+});
+
+test("a phone held sideways gets pictures, and the scene again when it is turned back", async ({
+  page,
+}) => {
+  const complaints = listen(page);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto("/");
+  await expect(page.locator(".studio[data-live=picture]")).toBeAttached();
+  for (const scene of await page.locator(".scene").all()) {
+    await expect(scene.locator(".scene-figure")).toBeVisible();
+    await expect(scene.locator(".scene-robot")).toBeVisible();
+    await expect(scene.locator(".scene-text")).toHaveCSS("opacity", "1");
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await live(page);
+  await expect(page.locator(".scene-figure").first()).toBeHidden();
+  expect(complaints).toEqual([]);
+});
+
+test("the keyboard turns the projects too", async ({ page }) => {
+  await page.goto("/");
+  await live(page);
+  await page.getByRole("link", { name: "See all as a list" }).focus();
+  for (const project of await projects(page).all()) {
+    await page.keyboard.press("Tab");
+    await expect(project).toBeFocused();
+    await facing(project);
+  }
+});
+
+test("without 3D there are pictures, and everything still works", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, "gpu", { get: () => undefined });
+    const real = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+      kind: string,
+      ...rest: unknown[]
+    ) {
+      return kind.startsWith("webgl")
+        ? null
+        : Reflect.apply(real, this, [kind, ...rest]);
+    } as typeof real;
+  });
+  const complaints = listen(page, /3D could not start/);
+  const picture = page.waitForResponse(/\/studio\/lit\.webp/);
+  await page.goto("/");
+  await expect(page.locator(".studio[data-live=picture]")).toBeAttached({
+    timeout: 20_000,
+  });
+  expect((await picture).status()).toBe(200);
+  await standsStill(page);
+  await projects(page).nth(1).scrollIntoViewIfNeeded();
+  await projects(page).nth(1).click();
+  await expect(page).toHaveURL(/\/projects\/.+/);
+  expect(complaints).toEqual([]);
+});
+
+test("with less motion wished for, nothing moves by itself", async ({
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext({
+    baseURL,
+    reducedMotion: "reduce",
+  });
+  const page = await context.newPage();
+  const complaints = listen(page);
+  await page.goto("/");
+  await expect(page.locator(".studio[data-live=picture]")).toBeAttached();
+  await expect(page.locator(".studio canvas")).toHaveCount(0);
+  await standsStill(page);
+  await projects(page).nth(1).click();
+  await expect(page).toHaveURL(/\/projects\/.+/);
+  await page.getByRole("link", { name: "All projects" }).click();
+  await expect(projects(page).nth(1)).toBeInViewport();
+  expect(complaints).toEqual([]);
+  await context.close();
+});
+
+test("without JavaScript the page can be read, projects open and messages arrive", async ({
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext({
+    baseURL,
+    javaScriptEnabled: false,
+    // Its own place in the hourly limit for messages.
+    extraHTTPHeaders: { "x-forwarded-for": "203.0.113.77" },
+  });
+  const page = await context.newPage();
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
+  await standsStill(page);
+  // Nothing on offer that couldn't work.
+  await expect(page.getByText("Try another one")).toBeHidden();
+  await expect(page.getByText("Copy email")).toBeHidden();
+  const project = projects(page).first();
+  const name = await project.locator("h3").innerText();
+  await project.click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
+  await expect(page.locator(".prose")).toBeVisible();
+
+  await page.goto("/#contact");
+  await page.getByLabel("Your name").fill("Grace");
+  await page.getByLabel("Your email").fill("grace@example.com");
+  await page.getByLabel("Message").fill("Sent from a very old browser.");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect(page.getByText("Got it, thank you")).toBeVisible();
+  await context.close();
+});
+
+test("wrong addresses say so and offer a way back", async ({ page }) => {
+  const nowhere = await page.goto("/nope");
+  expect(nowhere?.status()).toBe(404);
+  // Project pages start from a cached shell, so by the time the slug turns out to be
+  // wrong the status is already sent. This tag keeps search engines away instead.
+  await page.goto("/projects/nope");
+  await expect(
+    page.locator("meta[name=robots][content=noindex]").first(),
+  ).toBeAttached();
+  await expect(
+    page.getByRole("heading", { name: "There’s nothing at this address." }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Go to the start" }).click();
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test("a rejected message keeps what was typed and points at the problem", async ({
+  page,
+}) => {
+  await page.goto("/#contact");
+  await page.getByLabel("Your name").fill("Ada");
+  await page.getByLabel("Your email").fill("not an address");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect(
+    page.getByText("Check the email address, so I can reply."),
+  ).toBeVisible();
+  await expect(page.getByLabel("Your email")).toBeFocused();
+  await expect(page.getByLabel("Your name")).toHaveValue("Ada");
+});
+
+for (const width of [320, 390, 768, 1024, 1440]) {
+  test(`nothing readable sticks out of a ${width} px window`, async ({
+    browser,
+    baseURL,
+  }) => {
+    const context = await browser.newContext({
+      baseURL,
+      viewport: { width, height: 800 },
+      reducedMotion: "reduce",
+    });
+    const page = await context.newPage();
+    await page.goto("/projects");
+    const project = await page
+      .locator("main li a")
+      .first()
+      .getAttribute("href");
+    for (const path of ["/", "/projects", project ?? "", "/nope"]) {
+      await page.goto(path);
+      const outside = await page.evaluate(() => {
+        const found: string[] = [];
+        const texts = document.createTreeWalker(
+          document.body,
+          NodeFilter.SHOW_TEXT,
+        );
+        const range = document.createRange();
+        while (texts.nextNode()) {
+          const text = texts.currentNode as Text;
+          const box = text.parentElement;
+          if (!text.data.trim() || !box?.checkVisibility()) continue;
+          // Code and tables scroll inside their own boxes; decoration may run off the page.
+          if (
+            box.closest(
+              "[aria-hidden=true], .sr-only, .table-scroll, pre, script, style, nextjs-portal",
+            )
+          )
+            continue;
+          range.selectNodeContents(text);
+          if (
+            [...range.getClientRects()].some(
+              (r) => r.width > 1 && (r.right > innerWidth + 1 || r.left < -1),
+            )
+          )
+            found.push(text.data.trim());
+        }
+        return found;
+      });
+      expect(outside, `${path} at ${width} px`).toEqual([]);
+    }
+    await context.close();
+  });
+}

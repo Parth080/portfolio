@@ -1,0 +1,70 @@
+# Portfolio
+
+A personal site with a robot in a dark studio. It comes together as you scroll: each part stands for something I do. Next.js 16, React 19, three.js on WebGPU (WebGL 2 where that is missing), Tailwind CSS 4, SQLite through Drizzle, Better Auth.
+
+## Run it
+
+Needs Node 24 and pnpm.
+
+```bash
+pnpm install
+pnpm admin   # once: creates your sign-in
+pnpm dev     # http://localhost:3000
+```
+
+The first run creates `.env.local` with a secret, a local database in `data/`, and six lorem ipsum projects.
+
+To see the site as visitors get it, run `pnpm build` and `pnpm start`. Pages are only fetched ahead of a click there, so the transitions between pages don't always play in `pnpm dev`.
+
+## Edit it
+
+| What                                                            | Where                                                 |
+| --------------------------------------------------------------- | ----------------------------------------------------- |
+| Projects: text, results, links, covers, order                   | Sign in at `/admin`                                   |
+| Messages from the contact form                                  | `/admin/messages`                                     |
+| Name, links, experience, skills, the five scenes and their text | `src/content/profile.ts`                              |
+| Résumé download                                                 | `public/parth-abhang-resume.pdf`                      |
+| Colours and type                                                | `src/app/globals.css`                                 |
+| What the robot says and reads out                               | `src/studio/lines.json`                               |
+| The robot's parts, paint and light                              | `robot.ts`, `skins.ts` and `light.ts` in `src/studio` |
+| Where the camera stands in each section                         | `src/studio/shots.ts`                                 |
+
+`pnpm admin` also changes your password. Drafts are only visible to you; use Preview in the editor to see one.
+
+The home page shows the first six projects. All of them are at `/projects`.
+
+## The 3D scene
+
+`src/components/studio/studio.tsx` starts it once the page has loaded, and it stays while visitors move between pages. Sections of the page name their shot with `data-shot`; `src/studio/stage.ts` reads where they are and moves the camera along.
+
+People who asked for less motion or less data, devices without 3D and browsers without JavaScript get pictures from `public/studio` instead, in a layout of their own: see the `calm` variant in `src/app/globals.css`.
+
+After changing the robot, its light or the floor, run `pnpm images` to render those pictures, the placeholder covers and the share image again. It needs Google Chrome.
+
+## Check it
+
+```bash
+pnpm check      # lint, types, unit tests
+pnpm test:e2e   # drives a real browser against a production build with its own database
+```
+
+The browser tests need Google Chrome. They replace the build in `.next`, so run `pnpm build` again before `pnpm start`.
+
+## Put it online
+
+Made for Vercel, and works anywhere Next.js runs. Vercel has no permanent disk, so the database and uploads live elsewhere:
+
+1. Create a [Turso](https://turso.tech) database and a [Vercel Blob](https://vercel.com/docs/vercel-blob) store.
+2. Set the variables from `.env.example` in the project settings.
+3. Deploy. The build creates the tables, and a new database starts with the lorem ipsum projects.
+4. Create your sign-in on the live database, from your machine:
+
+```bash
+TURSO_DATABASE_URL=... TURSO_AUTH_TOKEN=... pnpm admin
+```
+
+Without the email settings, messages are still saved and wait for you in `/admin/messages`.
+
+## Fonts
+
+Mona Sans by GitHub, SIL Open Font License 1.1, through `next/font`.
