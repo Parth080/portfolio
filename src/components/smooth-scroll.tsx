@@ -99,11 +99,11 @@ export function SmoothScroll() {
         scroll.scrollTo(y, { duration, easing: ease });
         return;
       }
-      // The text steps aside while the camera flies, and is back before it stops.
-      const seconds = Math.min(2.1, 1.35 + screens * 0.035);
+      // The text steps aside while the camera flies, and is back for the last bit of the way.
+      const seconds = Math.min(1.8, 1.25 + screens * 0.025);
       root.dataset.gliding = "";
       clearTimeout(back);
-      back = window.setTimeout(show, seconds * 690);
+      back = window.setTimeout(show, seconds * 870);
       speech.tell("glide", { y, seconds });
       scroll.scrollTo(y, { duration: seconds, easing: ease, lock: true });
     };
