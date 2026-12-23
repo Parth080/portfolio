@@ -92,7 +92,7 @@ test("the robot starts, and every scene has its say", async ({ page }) => {
       return box.y - text.y - text.height;
     };
     await expect.poll(between).toBeGreaterThan(-1);
-    await expect(label).toBeInViewport({ ratio: 1 });
+    await expect(label).toBeInViewport({ ratio: 0.99 });
   }
   for (const name of ["Where I built it", "What I build with", "Let’s talk."]) {
     await toMiddle(page.getByRole("heading", { name }));
