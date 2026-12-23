@@ -1,6 +1,10 @@
 import type { CSSProperties } from "react";
 import { Walk } from "@/components/walk";
 import { roles } from "@/content/profile";
+import { walkOf } from "@/studio/shots";
+
+const stops = roles.map(({ did }) => did.length);
+const { from, long } = walkOf(stops);
 
 /**
  * The robot walks through one frame of light per place, and every frame changes the text as it passes over it.
@@ -12,9 +16,9 @@ export function Experience() {
     <section
       id="experience"
       data-shot="work"
-      data-count={roles.length}
+      data-stops={stops.join(" ")}
       className="career"
-      style={{ "--count": roles.length } as CSSProperties}
+      style={{ "--long": long } as CSSProperties}
       aria-labelledby="experience-title"
     >
       {roles.map(({ id }, i) => (
@@ -22,7 +26,7 @@ export function Experience() {
           key={id}
           id={id}
           className="career-stop"
-          style={{ "--i": i } as CSSProperties}
+          style={{ "--at": from[i] } as CSSProperties}
         />
       ))}
       <div className="career-view shell">
@@ -38,8 +42,8 @@ export function Experience() {
                 {when}, {where}
               </p>
               <dl className="career-did">
-                {did.map(({ what, how }) => (
-                  <div key={what}>
+                {did.map(({ what, how, sign, form }) => (
+                  <div key={what} data-say={sign} data-form={form}>
                     <dt>{what}</dt>
                     <dd>{how}</dd>
                   </div>

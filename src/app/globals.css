@@ -711,7 +711,7 @@
 .career {
   position: relative;
   @variant walk {
-    height: calc(100svh + (var(--count) - 1) * 80svh);
+    height: calc((1 + var(--long)) * 100svh);
   }
 }
 .career-stop {
@@ -719,7 +719,7 @@
   @variant walk {
     display: block;
     position: absolute;
-    top: calc(var(--i) * 80svh);
+    top: calc(var(--at) * 100svh);
     scroll-margin-top: -5.5rem;
   }
 }
@@ -835,6 +835,35 @@
   @variant walk {
     @media (max-aspect-ratio: 9 / 10) {
       margin-top: 0.8em;
+    }
+  }
+  /* What the light around the robot draws right now stands out, and a light runs down next to it: see Walk. */
+  @variant walk {
+    position: relative;
+    clip-path: inset(0 -1rem 0 -2rem);
+    & > div {
+      transition: color 320ms;
+    }
+    &:has(> [data-said]) > div:not([data-said]) {
+      color: var(--color-muted);
+    }
+    &::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: -1.25rem;
+      width: 3px;
+      height: 100%;
+      border-radius: 3px;
+      background: linear-gradient(
+        to top,
+        var(--color-lamp),
+        rgb(255 227 198 / 0.2) 4rem
+      );
+      translate: 0 calc(var(--read, 0px) - 100%);
+      @media (max-width: 59.99rem) {
+        left: -0.75rem;
+      }
     }
   }
 }

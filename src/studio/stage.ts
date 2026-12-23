@@ -1,4 +1,5 @@
 import { found } from "./document";
+import { isForm } from "./forms";
 import { Pace } from "./pace";
 import {
   blend,
@@ -51,6 +52,7 @@ const inPage = <T extends HTMLElement>(what: string) =>
 function screenOf(w: number, h: number): Screen {
   const [shell] = inPage("main .shell");
   const [text] = inPage(".scene-text");
+  const [jobs] = inPage(".career-roles");
   const left = shell
     ? shell.getBoundingClientRect().left +
       Number.parseFloat(getComputedStyle(shell).paddingLeft)
@@ -60,6 +62,7 @@ function screenOf(w: number, h: number): Screen {
     aspect: w / h,
     edge: (left / w) * 2 - 1,
     column: text ? (text.getBoundingClientRect().right / w) * 2 - 1 : -1,
+    jobs: jobs ? (jobs.getBoundingClientRect().right / w) * 2 - 1 : 0,
     // Once a section has settled, its text ends this far down the screen. Some air and the label belong to it.
     texts: Object.fromEntries(
       inPage("[data-shot] [data-text]").map((text) => {
@@ -114,6 +117,7 @@ export class Stage {
     aspect: 1.6,
     edge: -0.93,
     column: -1,
+    jobs: 0,
     texts: {},
     robot: null,
     over: null,
@@ -150,6 +154,11 @@ export class Stage {
     next: 0,
   };
   private over: HTMLElement | null = null;
+  /** The jobs on the page, and everything that was done there. */
+  private jobs: HTMLElement[] = [];
+  private things: HTMLElement[] = [];
+  /** The one of them someone points at. Scrolling on to the next one ends that. */
+  private pointed: { at: HTMLElement; told: number } | null = null;
 
   private constructor(private world: World) {}
 
@@ -235,15 +244,17 @@ export class Stage {
         const name = e.dataset.shot;
         if (!isShot(name)) return [];
         const { from, to } = place(e);
-        const count = Number(e.dataset.count) || undefined;
+        const stops = e.dataset.stops?.split(" ").map(Number);
         // Shorter than the screen: its shot is reached when it is in the middle.
         const middle = (from + to) / 2;
         return to > from
-          ? [{ name, from, to, count }]
-          : [{ name, from: middle, to: middle, count }];
+          ? [{ name, from, to, stops }]
+          : [{ name, from: middle, to: middle, stops }];
       })
       .sort((a, b) => a.from - b.from);
     if (found.length > 0) this.stations = found;
+    this.jobs = inPage('[data-shot="work"] li[data-say]');
+    this.things = inPage('[data-shot="work"] [data-form]');
     this.solid = inPage("[data-solid]").map(place);
     const panel = inPage("[data-behind]")[0]?.getBoundingClientRect();
     this.behind = panel
@@ -292,7 +303,13 @@ export class Stage {
       inside: true,
     };
     this.over = (e.target as Element).closest?.("[data-say]") ?? null;
+    this.pick(e);
     document.documentElement.toggleAttribute("data-touchable", this.hits(e));
+  }
+  /** Pointing at something that was done draws it. */
+  private pick(e: PointerEvent) {
+    const at = (e.target as Element).closest?.<HTMLElement>("[data-form]");
+    this.pointed = at ? { at, told: Math.floor(this.shot.told) } : null;
   }
   /** Whether the pointer is on the robot, with nothing of the page in between. */
   private hits(e: PointerEvent) {
@@ -306,6 +323,7 @@ export class Stage {
   }
   /** Touching the robot makes it jump and say something else. */
   private touch(e: PointerEvent) {
+    if (e.pointerType !== "mouse") this.pick(e);
     if (e.button || !this.hits(e)) return;
     const { act } = this.world;
     act.bounce(0.7);
@@ -343,6 +361,7 @@ export class Stage {
 
     this.talk(name, dt);
     this.gaze(name);
+    this.draw();
     const k = 1 - Math.exp(-dt * 2.6);
     const { pointer, lean } = this;
     const far = pointer.inside
@@ -427,6 +446,10 @@ export class Stage {
       if (this.greet <= 0) act.wave(2.4);
     }
     if (name === "work" || name === "tools") this.browse(name, dt);
+    if (name === "work") {
+      const { loud } = world.work;
+      act.says = { open: loud * 0.9, wide: 0.95 - loud * 0.3, loud };
+    }
     screen.show(this.caption(name));
   }
 
@@ -464,7 +487,7 @@ export class Stage {
     const all = () => inPage(`[data-shot="${name}"] [data-say]`);
     let at = item.at;
     if (name === "work") {
-      at = this.screen.walk ? all()[Math.round(this.shot.walk)] : null;
+      at = this.screen.walk ? this.doing() : null;
     } else if (over?.closest(`[data-shot="${name}"]`)) {
       at = over;
       item.next = 1.32;
@@ -481,6 +504,26 @@ export class Stage {
     item.at?.removeAttribute("data-said");
     at?.setAttribute("data-said", "");
     item.at = at ?? null;
+  }
+
+  /** What the page tells about at this point of the walk. On the way to the next stop, that is the place itself. */
+  private doing(): HTMLElement | null {
+    const { walk, told } = this.shot;
+    const now = Math.floor(told);
+    if (this.pointed?.told !== now) this.pointed = null;
+    const away = Math.abs(walk - Math.round(walk));
+    const at =
+      away > 0.05
+        ? this.jobs[Math.round(walk)]
+        : (this.pointed?.at ?? this.things[now]);
+    return at ?? null;
+  }
+  /** What the strokes of light draw. On the way they are a tunnel. */
+  private draw() {
+    const { world, shot } = this;
+    if (shot.gates < 0.002) return;
+    const form = this.doing()?.dataset.form;
+    world.drawn = isForm(form) ? form : "tunnel";
   }
 
   private caption(name: ShotName) {
@@ -500,7 +543,8 @@ export class Stage {
         ? `${Math.round(shot.crowd * SIDE * SIDE)} live`
         : "";
     if (name === "projects") {
-      const count = this.stations.find((s) => s.name === name)?.count ?? 0;
+      const count =
+        this.stations.find((s) => s.name === name)?.stops?.length ?? 0;
       return shot.ring > 0.5 && count
         ? `${Math.round(shot.cover) + 1} of ${count}`
         : "";

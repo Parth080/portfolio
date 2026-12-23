@@ -1,6 +1,7 @@
 /** The public pages, as visitors with different screens and devices get them. */
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import sharp from "sharp";
+import { TELL } from "../src/studio/shots";
 
 /** Collects anything the page complains about. `allow` skips complaints a test provokes on purpose. */
 function listen(page: Page, allow = /^$/) {
@@ -173,6 +174,38 @@ test("the walk shows one job at a time, and its links lead to each", async ({
       .poll(async () => (await open()).map((k) => Math.round(k * 50) / 50))
       .toEqual(Array.from({ length: count }, (_, i) => Number(i === at)));
   }
+});
+
+test("on the walk one line after the other is told, and pointing at one picks it", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await live(page);
+  const first = page.locator(".career-role").first();
+  const lines = first.locator("[data-form]");
+  /** The page is stopped in the middle of what it tells about the `i`-th line. */
+  const tell = (i: number) =>
+    page.locator(".career").evaluate(
+      (section, k) =>
+        scrollTo({
+          top: section.getBoundingClientRect().top + scrollY + k * innerHeight,
+          behavior: "instant",
+        }),
+      (i + 0.5) * TELL,
+    );
+  const told = () =>
+    lines.evaluateAll((all) => all.map((e) => "said" in e.dataset));
+  const only = (i: number) => async () =>
+    (await told()).every((said, at) => said === (at === i));
+  for (const i of [0, 3, 1]) {
+    await tell(i);
+    await expect.poll(only(i)).toBe(true);
+  }
+  await lines.nth(4).hover();
+  await expect.poll(only(4)).toBe(true);
+  // The next step of the scroll takes over again.
+  await tell(2);
+  await expect.poll(only(2)).toBe(true);
 });
 
 test("the voice reads another line when asked", async ({ page }) => {

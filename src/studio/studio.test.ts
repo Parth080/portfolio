@@ -25,7 +25,10 @@ import {
   seen,
   shotAt,
   stationAt,
+  TELL,
   take,
+  WAY,
+  walkOf,
 } from "./shots";
 import { mouthAt, REST, saying, speech, waveAt } from "./speech";
 
@@ -34,6 +37,7 @@ const desk: Screen = {
   aspect: 1.6,
   edge: -0.89,
   column: -0.11,
+  jobs: -0.01,
   texts: { voice: -0.4, lips: 0, page: -0.1, doubt: -0.3, run: 0, lost: 0.2 },
   robot: { high: 5.4, side: 0.44, up: 0 },
   over: 0.4,
@@ -45,6 +49,7 @@ const phone: Screen = {
   aspect: 0.46,
   edge: -0.88,
   column: 0.88,
+  jobs: 0.88,
   texts: {
     voice: -0.1,
     lips: 0.2,
@@ -230,8 +235,8 @@ describe("the camera", () => {
     { name: "hello", from: 0, to: 0 },
     { name: "voice", from: 900, to: 2070 },
     { name: "lips", from: 2970, to: 4140 },
-    { name: "work", from: 5040, to: 8640, count: 6 },
-    { name: "projects", from: 9540, to: 13440, count: 6 },
+    { name: "work", from: 5040, to: 8640, stops: [5, 5, 2, 2, 3] },
+    { name: "projects", from: 9540, to: 13440, stops: [1, 1, 1, 1, 1, 1] },
     { name: "tools", from: 14340, to: 14340 },
     { name: "contact", from: 15240, to: 15240 },
   ];
@@ -307,22 +312,52 @@ describe("the camera", () => {
     expect(stationAt(99999, stations, 900).name).toBe("contact");
   });
 
-  it("lingers with each project in front and in each frame of light, however many there are", () => {
-    for (const [name, key] of [
-      ["projects", "cover"],
-      ["work", "walk"],
-    ] as const)
-      for (const count of [2, 3, 6])
-        for (let i = 0; i < count; i++) {
-          const at = (k: number) => take(name, k, desk, count)[key];
-          expect(at(i / (count - 1))).toBeCloseTo(i);
-          if (i === count - 1) continue;
-          // Slow there, but on the move with every step of the scroll.
-          const soon = at((i + 0.1) / (count - 1)) - i;
-          expect(soon).toBeGreaterThan(0.015);
-          expect(soon).toBeLessThan(0.05);
+  it("lingers with each project in front, however many there are", () => {
+    for (const count of [2, 3, 6])
+      for (let i = 0; i < count; i++) {
+        const stops = new Array(count).fill(1);
+        const at = (k: number) => take("projects", k, desk, stops).cover;
+        expect(at(i / (count - 1))).toBeCloseTo(i);
+        if (i === count - 1) continue;
+        // Slow there, but on the move with every step of the scroll.
+        const soon = at((i + 0.1) / (count - 1)) - i;
+        expect(soon).toBeGreaterThan(0.015);
+        expect(soon).toBeLessThan(0.05);
+      }
+    expect(take("projects", 0, desk).cover).toBe(0);
+    expect(take("projects", 0.5, phone, [1, 1, 1]).cover).toBe(0);
+  });
+
+  it("stands in each frame of light until everything done there has been told", () => {
+    for (const stops of [[1], [5, 5, 2, 2, 3], [1, 4]]) {
+      const { from, long } = walkOf(stops);
+      const at = (screens: number) => take("work", screens / long, desk, stops);
+      let before = 0;
+      stops.forEach((things, i) => {
+        for (let one = 0; one < things; one++) {
+          // A link leads to the first of them. Each one after that gets as much of the scrolling.
+          const spot = one ? from[i] + (one + 0.5) * TELL : from[i];
+          expect(at(spot).walk).toBe(i);
+          expect(Math.floor(at(spot).told)).toBe(before + one);
         }
-    expect(take("projects", 0, desk, 1).cover).toBe(0);
-    expect(take("projects", 0.5, phone, 6).cover).toBe(0);
+        before += things;
+      });
+      expect(at(long).walk).toBeCloseTo(stops.length - 1);
+    }
+  });
+
+  it("answers every step of the scroll on the walk", () => {
+    const stops = [5, 5, 2, 2, 3];
+    const { long } = walkOf(stops);
+    let last = take("work", 0, desk, stops);
+    // A click of a mouse wheel is about a ninth of a screen.
+    for (let at = 0.1; at < long; at += 0.1) {
+      const now = take("work", at / long, desk, stops);
+      expect(now.told).toBeGreaterThan(last.told);
+      const told = (now.told - last.told) / (0.1 / TELL);
+      const gone = (now.walk - last.walk) / (0.1 / WAY);
+      expect(told + gone, `${at.toFixed(1)} screens`).toBeGreaterThan(0.09);
+      last = now;
+    }
   });
 });

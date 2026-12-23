@@ -36,9 +36,13 @@ export type Shot = Built & {
   scan: number;
   /** 0 to 1: how many of the voices on the floor around it are live. */
   crowd: number;
-  /** 0 to 1: the frames of light it walks through, and which one it stands in, counted from 0. */
+  /**
+   * 0 to 1: the frames of light it walks through. Then which one it stands in, and which of all the things done on the
+   * way the page is telling about, both counted from 0.
+   */
   gates: number;
   walk: number;
+  told: number;
   /** 0 to 1: the project covers stand around it. Then which of them is in front, counted from 0. */
   ring: number;
   cover: number;
@@ -84,6 +88,7 @@ const first: Shot = {
   crowd: 0,
   gates: 0,
   walk: 0,
+  told: 0,
   ring: 0,
   cover: 0,
   dim: 0,
@@ -245,11 +250,12 @@ const takes = {
         high: 6.3,
         y: 2.28,
         side: 0.5,
-        turn: -16,
+        turn: -23,
         pitch: 1,
         mark: 6,
         gates: 1,
       },
+      to: { turn: -10 },
     },
     tall: {
       from: { ...upright, turn: -6 },
@@ -377,6 +383,8 @@ export type Screen = {
   edge: number;
   /** Where it ends on the right in the scenes, on wide screens. */
   column: number;
+  /** Where the text about the jobs ends on the right, on wide screens. */
+  jobs: number;
   /** Where the text of a section ends, 1 to -1 from top to bottom. */
   texts: Partial<Record<ShotName, number>>;
   /** Where the page shows the robot at the start, as a square picture of ROBOT.high metres. */
@@ -429,12 +437,15 @@ const timing: Partial<Record<keyof Shot, readonly [number, number]>> = {
 /** These follow the scrolling as it is, without starting and stopping softly. */
 const plain = ["scan", "crowd"];
 
-/** A shot `k` of the way through, from 0 to 1. `count` is how many covers or frames there are to go through. */
+/**
+ * A shot `k` of the way through, from 0 to 1. `stops` has a number for each cover or frame there is to go through: how
+ * many things there are to tell about it.
+ */
 export function take(
   name: ShotName,
   k: number,
   screen: Screen,
-  count = 1,
+  stops: readonly number[] = [1],
 ): Shot {
   const { wide, tall }: { wide: Take; tall?: Take } = takes[name];
   const from = { ...first, ...wide.from, ...(screen.tall && tall?.from) };
@@ -464,7 +475,7 @@ export function take(
       Math.max((2 * (top - low)) / room, wide / screen.aspect) *
       (1.08 - 0.08 * k);
     shot.up = ceiling - (2 * (top - shot.y - lift(shot))) / shot.high;
-    return onward(name, shot, k, count);
+    return onward(name, shot, k, stops);
   }
   // Narrow windows see less to the left and right, so the camera steps back.
   const narrow = 1.6 / screen.aspect;
@@ -478,22 +489,66 @@ export function take(
   if (!screen.tall && !screen.ring && (name === "projects" || name === "tools"))
     shot.dim = 0.9;
   if (name === "projects" && !screen.ring) return shot;
-  return onward(name, shot, k, count);
+  return onward(name, shot, k, stops);
 }
 
-/** Sections with several stops: the camera lingers at each of them and moves on in between. */
-function onward(name: ShotName, shot: Shot, k: number, count: number) {
-  const along = k * Math.max(0, count - 1);
+/** Sections with several stops. */
+function onward(
+  name: ShotName,
+  shot: Shot,
+  k: number,
+  stops: readonly number[],
+) {
+  if (name === "work") return { ...shot, ...walkAt(k, stops) };
+  if (name !== "projects") return shot;
+  // The camera lingers at each cover and moves on in between.
+  const along = k * (stops.length - 1);
   const i = Math.floor(along);
-  const at = i + drift(along - i, 0.22);
-  if (name === "projects") shot.cover = at;
-  if (name === "work") shot.walk = at;
-  return shot;
+  return { ...shot, cover: i + drift(along - i, 0.22) };
+}
+
+/** What scrolling does on the walk, in screens: how much of it each thing gets, and the way from stop to stop. */
+export const TELL = 0.2;
+export const WAY = 0.6;
+/** Where on the walk each stop begins, and how long the walk is, in screens. The page is built with this too. */
+export function walkOf(stops: readonly number[]) {
+  let long = 0;
+  const from = stops.map((things) => {
+    const start = long;
+    long += things * TELL + WAY;
+    return start;
+  });
+  return { from, long: long - WAY };
+}
+/** It stands still while the page tells about one thing after the other, then walks on to the next frame. */
+function walkAt(k: number, stops: readonly number[]) {
+  const { from, long } = walkOf(stops);
+  const at = k * long;
+  const i = Math.max(
+    0,
+    from.findLastIndex((start) => start <= at + 1e-9),
+  );
+  const before = stops.slice(0, i).reduce((sum, things) => sum + things, 0);
+  const rest = stops[i] * TELL;
+  const [stood, gone] = [at - from[i], at - from[i] - rest];
+  // Never right between two of them, or it would be unclear which one it is.
+  const edge = 0.06;
+  if (gone < 0)
+    return {
+      walk: i,
+      told: before + edge + (stood / rest) * (stops[i] - 2 * edge),
+    };
+  const way = Math.min(1, gone / WAY);
+  return {
+    walk: i + drift(way, 0.1),
+    told: before + stops[i] + (2 * way - 1) * edge,
+  };
 }
 
 /** Where these are only counts while they can be seen, so they stay put while they come and go. */
 const shownBy: Partial<Record<keyof Shot, keyof Shot>> = {
   walk: "gates",
+  told: "gates",
   cover: "ring",
   scan: "paper",
 };
@@ -512,7 +567,8 @@ export type Station = {
   name: ShotName;
   from: number;
   to: number;
-  count?: number;
+  /** For sections with several stops: how many things there are to tell at each. */
+  stops?: readonly number[];
 };
 
 /** The shot for a page scrolled to `y`. Stations have to be in order. */
@@ -525,13 +581,13 @@ export function shotAt(y: number, stations: Station[], screen: Screen): Shot {
       here.name,
       span > 0 ? clamp((y - here.from) / span) : 0,
       screen,
-      here.count,
+      here.stops,
     );
   const after = stations[next];
   return blend(
     // A section no taller than the screen has nothing to go through, so it leaves from where it began.
-    take(here.name, span > 0 ? 1 : 0, screen, here.count),
-    take(after.name, 0, screen, after.count),
+    take(here.name, span > 0 ? 1 : 0, screen, here.stops),
+    take(after.name, 0, screen, after.stops),
     drift((y - here.to) / (after.from - here.to), 0.3),
   );
 }

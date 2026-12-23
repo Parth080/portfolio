@@ -34,6 +34,7 @@ import { createFloor, glow, glowAt, wall } from "./room";
 import { GATE, lens, MARKS, type Screen, type Shot, take } from "./shots";
 import { createSkins, LAMP, type Skins } from "./skins";
 import { Crowd, Row } from "./voices";
+import { type Drawn, Work } from "./work";
 
 export type Words = {
   /** The giant figures, one for each entry in MARKS. */
@@ -43,6 +44,9 @@ export type Words = {
   /** The typeface on the robot's display. */
   font: string;
 };
+
+/** How far the drawings around the robot turn while the page scrolls through one of them, in radians. */
+const SPIN = 0.6;
 
 /** The room, the robot and everything around it, drawn on one canvas. */
 export class World {
@@ -59,6 +63,9 @@ export class World {
   private crowd = new Crowd();
   readonly paper: Paper;
   private gates: Gates;
+  readonly work = new Work();
+  /** What the strokes of light around the robot draw. */
+  drawn: Drawn = "tunnel";
   /** The light that the giant figures and the frames throw on the robot. */
   private spill = new PointLight(LAMP, 0, 0, 1.6);
   private dim = uniform(0);
@@ -107,6 +114,7 @@ export class World {
       this.paper.group,
       ...this.paper.beams,
       this.gates.group,
+      this.work.mesh,
       this.spill,
     );
 
@@ -147,7 +155,10 @@ export class World {
         text: screen.texts[mark.shot] ?? 0,
       });
     });
-    this.gates.size(take("work", 0, screen), screen);
+    const work = take("work", 0, screen);
+    this.gates.size(work, screen);
+    const end = screen.tall ? -1 : screen.jobs;
+    this.work.size(((work.side - end) * screen.aspect * work.high) / 2);
     this.paper.tall = screen.tall;
     this.gather(screen);
     this.renderer.setPixelRatio(ratio);
@@ -224,11 +235,19 @@ export class World {
     // A frame lights up the front of the robot first, then its head, then its back.
     const gate = this.gates.near(shot);
     if (gate.power > power) {
-      spill.position.set(-GATE.wide / 2, GATE.high - 0.6, gate.z);
+      // Once the frame is behind the robot, its light is as well: it would flare up in the glass of the face.
+      const z = gate.z > 0 ? gate.z : gate.z * 5;
+      spill.position.set(-GATE.wide / 2, GATE.high - 0.6, z);
       spill.intensity = gate.power * 10;
     }
     this.row.step(dt, this.sound, shot, this.sure);
     this.crowd.step(dt, shot.crowd);
+    this.work.step(dt, this.drawn, {
+      power: shot.gates,
+      spin: shot.told * SPIN,
+      way: this.gates.walked(shot),
+      fine: shot.high / this.page.h,
+    });
     this.paper.step(
       dt,
       shot,
@@ -242,9 +261,10 @@ export class World {
   /** Where things the page has to line up with are right now. */
   get placed() {
     const { shot, camera, page } = this;
-    if (!shot) return { covers: [], posts: [], marks: [], walk: 0 };
+    if (!shot) return { covers: [], posts: [], marks: [], walk: 0, told: 0 };
     return {
       walk: shot.walk,
+      told: shot.told,
       marks: this.figures.placed(camera, page.w, page.h),
       covers: this.covers.placed(shot, camera, page.w, page.h),
       posts: this.gates.placed(shot, camera, page.w, page.h),
@@ -288,6 +308,7 @@ export class World {
     this.crowd.dispose();
     this.paper.dispose();
     this.gates.dispose();
+    this.work.dispose();
     this.covers.dispose();
     this.floor.dispose();
     this.light.dispose();

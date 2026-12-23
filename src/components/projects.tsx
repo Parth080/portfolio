@@ -70,7 +70,7 @@ export function ProjectCarousel({
     <section
       id="projects"
       data-shot="projects"
-      data-count={projects.length}
+      data-stops={projects.map(() => 1).join(" ")}
       className="carousel"
       style={{ "--count": projects.length } as CSSProperties}
     >

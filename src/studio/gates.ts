@@ -91,6 +91,11 @@ export class Gates {
     this.apart = between(work, screen);
   }
 
+  /** How many metres the robot has come. */
+  walked({ walk }: Shot) {
+    return walk * this.apart;
+  }
+
   private z(i: number, walk: number) {
     return (i - walk) * this.apart - GATE.behind;
   }

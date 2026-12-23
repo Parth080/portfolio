@@ -1,3 +1,4 @@
+import type { FormName } from "@/studio/forms";
 /** Everything on the page that is about me. Projects live in the database instead. */
 
 export const profile = {
@@ -88,7 +89,8 @@ export type Role = {
   /** When it began, over its door. */
   since: string;
   where: string;
-  did: { what: string; how: string }[];
+  /** `sign` is what the robot shows about it, and `form` is what the light around it draws. */
+  did: { what: string; how: string; sign: string; form: FormName }[];
 };
 
 /** Where I built it, the latest first. */
@@ -104,22 +106,32 @@ export const roles: Role[] = [
       {
         what: "Speech",
         how: "Built the text normalization engine behind all in-house speech: 60+ languages, 30% fewer mispronunciations.",
+        sign: "60+ languages",
+        form: "speech",
       },
       {
         what: "Voice cloning",
         how: "Re-architected the pipeline end to end: 5× faster inference, 2× evaluation scores, half the GPU cost.",
+        sign: "5× faster",
+        form: "cloning",
       },
       {
         what: "Lip-sync",
         how: "Trained, fine-tuned and evaluated models across 10+ frameworks: 35% higher fidelity, 40% less temporal jitter.",
+        sign: "35% closer",
+        form: "film",
       },
       {
         what: "LLMs",
         how: "Benchmarked models in 20+ languages. The results steered data curation and model choice for 15+ releases.",
+        sign: "20+ languages",
+        form: "scores",
       },
       {
         what: "Agents",
         how: "Real-time tool calling across 8+ multimodal tools: 45% less manual work, in features millions of people use.",
+        sign: "8+ tools",
+        form: "tools",
       },
     ],
   },
@@ -135,22 +147,32 @@ export const roles: Role[] = [
       {
         what: "Generative media",
         how: "12+ pipelines for image, video and speech with GANs, diffusion models and UNets.",
+        sign: "12+ pipelines",
+        form: "noise",
       },
       {
         what: "Production",
         how: "20+ ComfyUI workflows that cut turnaround by 60%, with LoRA compositing over 1,000+ synthetic renders.",
+        sign: "60% faster",
+        form: "graph",
       },
       {
         what: "Document AI",
         how: "OCR and layout detection with YOLO and transformers: 92% extraction accuracy at production scale.",
+        sign: "92% accurate",
+        form: "pages",
       },
       {
         what: "Real-time voice",
         how: "Python and Go microservices that hold 100+ concurrent sessions at 99.5% uptime.",
+        sign: "100+ live",
+        form: "sessions",
       },
       {
         what: "Data",
         how: "5,000+ synthetic training samples, rendered in Blender.",
+        sign: "5,000+ samples",
+        form: "samples",
       },
     ],
   },
@@ -165,10 +187,14 @@ export const roles: Role[] = [
       {
         what: "Multi-agent system",
         how: "A supply-chain platform on Bedrock and SageMaker that automated 70% of manual order tracking.",
+        sign: "70% automated",
+        form: "network",
       },
       {
         what: "Serverless",
         how: "Real-time dashboards on Amplify, Lambda, DynamoDB and S3, at 500+ transactions a day.",
+        sign: "500+ a day",
+        form: "charts",
       },
     ],
   },
@@ -183,10 +209,14 @@ export const roles: Role[] = [
       {
         what: "Computer vision",
         how: "Real-time person re-identification and anomaly detection for safety procedures: 90% accuracy in under 200 ms.",
+        sign: "Under 200 ms",
+        form: "tracking",
       },
       {
         what: "Vector search",
         how: "Document verification over 10,000+ embeddings with Pinecone, FAISS and ChromaDB.",
+        sign: "10,000+ vectors",
+        form: "vectors",
       },
     ],
   },
@@ -201,14 +231,20 @@ export const roles: Role[] = [
       {
         what: "RAG",
         how: "Support chatbots that halved the time to resolve a query.",
+        sign: "Half the time",
+        form: "library",
       },
       {
         what: "Platform",
         how: "A crowdfunding site in Next.js and React, built for 1,000+ concurrent users.",
+        sign: "1,000+ users",
+        form: "funding",
       },
       {
         what: "Automation",
         how: "Social media workflows orchestrated with LangChain.",
+        sign: "On its own",
+        form: "chain",
       },
     ],
   },

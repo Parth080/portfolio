@@ -120,7 +120,7 @@ export function waveAt(text: string, t: number) {
  * `line`: something else is being said. `write`: someone is typing a message. `sent`: it went out.
  * `glide`: the page is on its way to `y` and arrives in so many seconds, or null when a visitor stops it.
  * `frame`: the scene was drawn. This is where the project covers, the frames of light and the giant figures are now,
- * and which of the frames the robot is walking through.
+ * which of the frames the robot is walking through, and which of all the things done on the way is being told.
  */
 type Events = {
   line: [];
@@ -128,7 +128,13 @@ type Events = {
   sent: [];
   glide: [to: { y: number; seconds: number } | null];
   frame: [
-    scene: { covers: Placed[]; posts: Post[]; marks: Mark[]; walk: number },
+    scene: {
+      covers: Placed[];
+      posts: Post[];
+      marks: Mark[];
+      walk: number;
+      told: number;
+    },
   ];
 };
 const listeners: {
