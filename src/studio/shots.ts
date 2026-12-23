@@ -467,7 +467,7 @@ export function take(
     : Math.max(1, name === "projects" ? narrow : narrow ** 0.7);
   // Its head and its display have to fit between the header and the form.
   if (name === "contact" && screen.over && !screen.tall)
-    shot.high = Math.min(7, Math.max(shot.high, 2.24 / screen.over));
+    shot.high = Math.min(10, Math.max(shot.high, 2.24 / screen.over));
   // Without that room, lists run across the whole screen, and the robot stands behind them.
   if (!screen.tall && !screen.ring && (name === "projects" || name === "tools"))
     shot.dim = 0.9;
