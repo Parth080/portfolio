@@ -59,18 +59,27 @@ The browser tests need Google Chrome. They replace the build in `.next`, so run 
 
 ## Put it online
 
-Made for Vercel, and works anywhere Next.js runs. Vercel has no permanent disk, so the database and uploads live elsewhere:
+Made for Vercel. It has no permanent disk, so the database lives at [Turso](https://turso.tech) and uploads in a [Vercel Blob](https://vercel.com/docs/vercel-blob) store.
 
-1. Create a [Turso](https://turso.tech) database and a [Vercel Blob](https://vercel.com/docs/vercel-blob) store.
-2. Set the variables from `.env.example` in the project settings.
-3. Deploy. The build creates the tables, and a new database starts with the lorem ipsum projects.
-4. Create your sign-in on the live database, from your machine:
+`.github/workflows/main.yml` does the deploying:
 
-```bash
-TURSO_DATABASE_URL=... TURSO_AUTH_TOKEN=... pnpm admin
-```
+- **A pull request to `main`** gets lint, types, unit tests and all browser tests.
+- **A merge to `main`** runs them again. Only if all pass, it builds the site with the live settings, uploads it out of sight, checks it there with `scripts/smoke.ts`, puts it live and checks again. If that last check fails, the version before comes back.
 
-Without the email settings, messages are still saved and wait for you in `/admin/messages`.
+Vercel's own deployments from Git are off in `vercel.json`, so nothing gets around the tests.
+
+Set up once:
+
+1. `vercel login`, then `vercel link` to create the project, and connect a Blob store to it.
+2. Create a Turso database.
+3. Put the variables from `.env.example` into the project's Production environment. Not as “Sensitive”: the build on GitHub couldn't read them.
+4. In the project's Deployment Protection, create a “Protection Bypass for Automation” secret.
+5. On GitHub, under Settings, Secrets and variables, Actions: the secrets `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` (the last two are in `.vercel/project.json`) and `VERCEL_AUTOMATION_BYPASS_SECRET`, and the variable `SITE_URL`.
+6. After the first deployment, create your sign-in on the live database: `TURSO_DATABASE_URL=... TURSO_AUTH_TOKEN=... pnpm admin`
+
+The build changes the live database's tables before the new version is live. So only add tables and columns; remove them in a later release. A new database starts with the lorem ipsum projects.
+
+Without the email settings, messages are still saved and wait for you in `/admin/messages`. `/api/health` says whether the database answers.
 
 ## Fonts
 

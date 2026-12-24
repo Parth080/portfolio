@@ -1,0 +1,120 @@
+# Pull requests to main are tested. What lands on main is tested again and then goes live.
+name: Main
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, rebuild]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: main-${{ github.event.pull_request.number || 'live' }}
+  # A newer push replaces the tests of a pull request, but never stops a deployment halfway.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Only for the throwaway databases of the tests.
+  BETTER_AUTH_SECRET: tests-only-0123456789-0123456789-0123456789
+  NEXT_TELEMETRY_DISABLED: 1
+
+jobs:
+  check:
+    name: Lint, types, unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec next typegen
+      - run: pnpm check
+
+  browser:
+    name: Browser tests (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [site, admin]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chrome
+      - run: pnpm test:e2e e2e/${{ matrix.part }}.spec.ts
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: browser-tests-${{ matrix.part }}
+          path: test-results
+          retention-days: 7
+
+  deploy:
+    name: Deploy
+    needs: [check, browser]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: ${{ vars.SITE_URL }}
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      SITE_URL: ${{ vars.SITE_URL }}
+    steps:
+      - name: Is everything set up?
+        run: |
+          missing=0
+          for name in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID VERCEL_AUTOMATION_BYPASS_SECRET SITE_URL; do
+            if [ -z "${!name}" ]; then echo "::error::$name is not set. See “Put it online” in README.md."; missing=1; fi
+          done
+          exit $missing
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: npm install --global vercel@59.15.1
+      - name: Build with the live settings
+        run: |
+          # The tests' secret must not end up in the live site.
+          unset BETTER_AUTH_SECRET
+          vercel pull --yes --environment=production
+          vercel build --prod
+      - name: Upload, without visitors seeing it yet
+        id: upload
+        run: echo "url=$(vercel deploy --prebuilt --prod --skip-domain --yes)" >> "$GITHUB_OUTPUT"
+      - name: Test the new version where only we can see it
+        run: node scripts/smoke.ts "${{ steps.upload.outputs.url }}"
+      - name: Remember the version that is live now
+        id: before
+        run: echo "url=$(vercel inspect "$SITE_URL" --json 2>/dev/null | jq -r '.url // empty')" >> "$GITHUB_OUTPUT"
+      - name: Go live
+        id: live
+        run: vercel promote "${{ steps.upload.outputs.url }}" --yes
+      - name: Test the live site
+        run: node scripts/smoke.ts "$SITE_URL"
+      - name: Go back to the version before
+        if: failure() && steps.live.outcome != 'skipped'
+        run: |
+          before="${{ steps.before.outputs.url }}"
+          if [ -z "$before" ]; then echo "::error::The live site is broken and there is no earlier version to go back to."; exit 1; fi
+          vercel rollback "$before" --yes
+          echo "::error::The new version failed on the live site. The one before it is back."
