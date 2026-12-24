@@ -12,7 +12,7 @@ const load = () =>
     : import("@/studio/stage");
 
 /** Longer than this nobody waits for a robot: pictures take its place. */
-const PATIENCE = 15_000;
+const PATIENCE = 25_000;
 
 /** Calls back once the browser has a moment. Safari on phones doesn't know how to say when that is. */
 function whenIdle(then: () => void) {
