@@ -585,7 +585,7 @@ test("where the 3D scene breaks down later on, pictures take over", async ({
   await page.addInitScript(() => {
     Object.defineProperty(Navigator.prototype, "gpu", { get: () => undefined });
   });
-  const complaints = listen(page, /3D could not start|Context Lost/i);
+  const complaints = listen(page, /3D could not start|(Context|Device) Lost/i);
   await page.goto("/");
   await live(page);
   await page.locator(".studio canvas").evaluate((canvas) => {

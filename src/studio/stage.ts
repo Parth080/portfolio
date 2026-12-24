@@ -486,7 +486,7 @@ export class Stage {
         const own = 1 - low / (innerHeight * 0.03);
         const coming = next?.getBoundingClientRect().top ?? innerHeight * 2;
         // Where the next scene's text fades in it can't be seen until it is further up than that.
-        const end = FADES && next?.matches(".scene-text") ? 0.62 : 0.96;
+        const end = FADES && next?.matches(".scene-text") ? 0.68 : 0.96;
         const other = (coming / innerHeight - end) / 0.14;
         return [name, clamp(Math.min(own, other))];
       }),
