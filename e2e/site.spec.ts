@@ -416,6 +416,65 @@ test("the covers stand in the same place however wide the window is", async ({
   expect(middles[1]).toBeCloseTo(middles[0], 2);
 });
 
+test("however fast one scrolls, no text runs into a figure or its label", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await live(page);
+  const wrong = await page.evaluate(async () => {
+    const found: string[] = [];
+    const labels = [...document.querySelectorAll<HTMLElement>(".scene-label")];
+    const texts = [
+      ...document.querySelectorAll<HTMLElement>(
+        ".scene-text, #experience-title",
+      ),
+    ];
+    const end =
+      (document.querySelector("#experience-title")?.closest("section")
+        ?.offsetTop ?? 0) + innerHeight;
+    const frame = () => new Promise(requestAnimationFrame);
+    let seen = 0;
+    const look = () => {
+      const shown = labels.filter(
+        (e) =>
+          e.style.visibility === "visible" && Number(e.style.opacity) > 0.06,
+      );
+      seen += shown.length;
+      if (shown.length > 1) found.push(`${scrollY}: ${shown.length} labels`);
+      for (const label of shown) {
+        const { top } = label.getBoundingClientRect();
+        for (const text of texts) {
+          if (Number(getComputedStyle(text).opacity) < 0.06) continue;
+          const box = text.getBoundingClientRect();
+          // The last lines of a text may just touch the air around the label.
+          if (box.bottom > top + 12 && box.top < innerHeight * 0.95)
+            found.push(`${scrollY}: ${text.textContent?.slice(0, 24)}`);
+        }
+      }
+    };
+    // Down and up, faster and faster, with a stop now and then for a figure to light up.
+    for (const speed of [0.12, 0.3, 0.55]) {
+      for (const way of [1, -1]) {
+        let y = way > 0 ? 0 : end;
+        for (let i = 0; y >= 0 && y <= end; i++) {
+          scrollTo({ top: y, behavior: "instant" });
+          await frame();
+          look();
+          if (i % 9 === 8)
+            for (let n = 0; n < 40; n++) {
+              await frame();
+              look();
+            }
+          y += way * speed * innerHeight;
+        }
+      }
+    }
+    return { found, seen };
+  });
+  expect(wrong.seen).toBeGreaterThan(100);
+  expect(wrong.found).toEqual([]);
+});
+
 test("a phone held sideways gets pictures, and the scene again when it is turned back", async ({
   page,
 }) => {

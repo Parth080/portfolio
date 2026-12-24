@@ -61,7 +61,9 @@ class Figure {
   private signs: Sign[];
   /** 0 is off, 1 fully lit. `goal` follows the page, `lit` follows the clock. */
   goal = 0;
-  private lit = 0;
+  lit = 0;
+  /** 0 to 1: how much of it the page has room for right now. It counts at once, so no text ever runs into it. */
+  free = 1;
   /** While it turns over: for how long it has, whether it is on its way out, and 1 where the page moves up. */
   private turn: { t: number; leaves: boolean; way: number } | null = null;
 
@@ -95,30 +97,33 @@ class Figure {
   }
 
   step(dt: number) {
-    const { turn } = this;
+    const { turn, free } = this;
     if (turn) {
       turn.t += dt;
       this.signs.forEach((sign, i) => {
         const begun = turn.t - i * LATE;
-        const k = clamp(turn.leaves ? begun / AWAY : (begun - AWAY) / UP);
-        const over = turn.leaves ? -k * k : (1 - k) ** 3;
+        const k = clamp(
+          turn.leaves ? begun / AWAY : (begun - AWAY - LATE) / UP,
+        );
+        const over = turn.leaves ? -(k ** 3) : (1 - k) ** 3;
         // Edge on nobody sees that it is another one.
         const on = turn.leaves ? k < 1 : k > 0;
-        this.set(sign, Number(on), (turn.way * over * Math.PI) / 2);
+        this.set(sign, on ? free : 0, (turn.way * over * Math.PI) / 2);
       });
-      this.group.visible = true;
-      if (turn.t > AWAY + UP + LATE * this.signs.length) this.turn = null;
+      this.group.visible = free > 0;
+      if (turn.t > AWAY + UP + LATE * (this.signs.length + 1)) this.turn = null;
       return;
     }
-    const way = this.goal > this.lit ? dt / 0.9 : dt / 0.35;
+    const way = this.goal > this.lit ? dt / 0.9 : dt / 0.2;
     this.lit += clamp(this.goal - this.lit, -way, way);
-    this.group.visible = this.lit > 0.001;
+    if (!free) this.lit = Math.min(this.lit, this.goal);
+    this.group.visible = this.lit * free > 0.001;
     this.signs.forEach((sign, i) => {
       const late = (i / this.signs.length) * 0.45;
       const k = clamp((this.lit - late) / 0.55);
       // Tubes catch in two goes.
       const flash = k < 0.3 ? k * 1.6 : k < 0.42 ? 0.16 : (k - 0.42) / 0.58;
-      this.set(sign, Math.min(1, flash));
+      this.set(sign, Math.min(1, flash) * free);
     });
   }
   private set({ on, mesh }: Sign, lit: number, angle = 0) {
@@ -129,16 +134,24 @@ class Figure {
   }
   /** How much of it can be read, from 0 to 1. */
   get power() {
-    const { turn } = this;
-    if (turn?.leaves) return 1 - clamp(turn.t / AWAY);
-    if (turn) return clamp((turn.t - AWAY) / UP);
+    const { turn, free } = this;
+    if (turn?.leaves) return (1 - clamp(turn.t / AWAY)) * free;
+    if (turn) return clamp((turn.t - AWAY - LATE) / UP) * free;
     return (
       this.signs.reduce((sum, { on }) => sum + on.value, 0) / this.signs.length
     );
   }
   /** How much light it gives. That stays the same while one takes over from another. */
   get shine() {
-    return this.turn ? 1 : this.power;
+    return this.turn ? this.free : this.power;
+  }
+  get turns() {
+    return this.turn !== null;
+  }
+  /** Stops turning over. From here on it only lights up or goes out. */
+  settle() {
+    if (this.turn) this.lit = this.free && this.power / this.free;
+    this.turn = null;
   }
   dispose() {
     for (const { mesh } of this.signs)
@@ -177,8 +190,14 @@ export class Figures {
   readonly group = new Group();
   readonly all: Figure[];
   private solids = new Map<string, BufferGeometry>();
+  /** The one that can be seen, or -1. There is never a second one, however quickly the page moves. */
+  private now = -1;
 
-  constructor(texts: readonly string[]) {
+  /** Those with the same number in `places` take turns in one place. */
+  constructor(
+    texts: readonly string[],
+    private places: readonly number[] = texts.map((_, i) => i),
+  ) {
     for (const c of new Set(texts.join(""))) {
       if (!isGlyph(c)) continue;
       const solid = extrude(outlines(digits[c].path, 1 / CAP), DEPTH, 0.018, 9);
@@ -189,17 +208,34 @@ export class Figures {
     for (const { group } of this.all) this.group.add(group);
   }
 
-  /** How brightly each is to be lit. `takeover` has two of them where one takes the place of the other. */
-  light(goals: number[], takeover?: readonly [from: number, to: number]) {
+  /** How brightly each is to be lit, for all but one of them 0, and how much of each the page has room for. */
+  light(goals: readonly number[], free?: readonly number[]) {
     this.all.forEach((figure, i) => {
       figure.goal = goals[i];
+      figure.free = free?.[i] ?? 1;
     });
-    const [from, to] = takeover?.map((i) => this.all[i]) ?? [];
-    // One that hasn't been seen has nothing to hand over.
-    if (!takeover || !from || !to || from.shine < 0.5) return;
-    const way = Math.sign(takeover[1] - takeover[0]);
-    from.flip(way, true);
-    to.flip(way, false);
+  }
+
+  step(dt: number) {
+    const { all, places, now } = this;
+    const next = all.findIndex(({ goal }) => goal > 0);
+    if (next !== now) {
+      const here = next >= 0 && now >= 0 && places[next] === places[now];
+      const shown = all[now];
+      // Those the page has rushed past in the meantime are left out.
+      if (all.some(({ turns }) => turns)) {
+        if (!here) for (const one of all) one.settle();
+      } else if (here && shown.lit >= 0.5) {
+        const way = Math.sign(next - now);
+        shown.flip(way, true);
+        all[next].flip(way, false);
+        this.now = next;
+      } else if (!shown?.lit) this.now = next;
+    }
+    all.forEach((one, i) => {
+      if (i !== this.now || i !== next) one.goal = 0;
+      one.step(dt);
+    });
   }
 
   /**

@@ -173,6 +173,9 @@ export class Stage {
     next: 0,
   };
   private over: HTMLElement | null = null;
+  /** The scenes with a giant figure, and the text that comes after each one. */
+  private scenes: { name: ShotName; view: Element; next: Element | null }[] =
+    [];
   /** The jobs on the page, and everything that was done there. */
   private jobs: HTMLElement[] = [];
   private things: HTMLElement[] = [];
@@ -283,6 +286,13 @@ export class Stage {
       })
       .sort((a, b) => a.from - b.from);
     if (found.length > 0) this.stations = found;
+    const sections = inPage("[data-shot]");
+    this.scenes = sections.flatMap((section, i) => {
+      const { shot: name } = section.dataset;
+      const view = section.querySelector(":scope > .scene-view");
+      const next = sections[i + 1]?.querySelector(".scene-text, h2") ?? null;
+      return isShot(name) && view ? [{ name, view, next }] : [];
+    });
     this.jobs = inPage('[data-shot="work"] li[data-say]');
     // Not each for itself: on phones they are only their name and their text, without a box around both.
     this.things = this.jobs.flatMap((job) => [
@@ -432,12 +442,31 @@ export class Stage {
       : 0;
     lean.x += (pointer.x * SWAY.x * far - lean.x) * k;
     lean.y += (pointer.y * -SWAY.y * far - lean.y) * k;
+    world.free = this.room();
     world.aim(this.standing(this.shot), lean);
     world.step(dt);
     world.draw();
     speech.tell("frame", world.placed);
     if (this.pace.frame(raw)) this.measure();
   };
+
+  /**
+   * How much room the page leaves the giant figures. This goes by where the texts are, not by the clock: a figure is
+   * gone before a text gets to it, however fast someone scrolls.
+   */
+  private room() {
+    return Object.fromEntries(
+      this.scenes.map(({ name, view, next }) => {
+        // Its own text is above it only once that has come to a stand.
+        const own = 1 - view.getBoundingClientRect().top / (innerHeight * 0.08);
+        const text = next?.getBoundingClientRect().top ?? innerHeight * 2;
+        // The next scene's text can't be seen until it is further up than that, other text can right away.
+        const end = next?.matches(".scene-text") ? 0.62 : 0.96;
+        const other = (text / innerHeight - end) / 0.14;
+        return [name, clamp(Math.min(own, other))];
+      }),
+    );
+  }
 
   /** Keeps up with the scrolling, a little behind it. */
   private follow(goal: Shot, dt: number) {
