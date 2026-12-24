@@ -11,6 +11,19 @@ const load = () =>
     ? Promise.reject(new Error("The 3D scene only exists in a browser"))
     : import("@/studio/stage");
 
+/** Longer than this nobody waits for a robot: pictures take its place. */
+const PATIENCE = 25_000;
+
+/** Calls back once the browser has a moment. Safari on phones doesn't know how to say when that is. */
+function whenIdle(then: () => void) {
+  if (typeof window.requestIdleCallback === "function") {
+    const id = requestIdleCallback(then, { timeout: 1200 });
+    return () => cancelIdleCallback(id);
+  }
+  const id = setTimeout(then, 200);
+  return () => clearTimeout(id);
+}
+
 type Connection = { saveData?: boolean; effectiveType?: string };
 const spare = () => {
   const line = (navigator as { connection?: Connection }).connection;
@@ -41,8 +54,26 @@ export function Studio({ figures, dates, topics }: Omit<Options, "font">) {
         home.dataset.live = "picture";
         return;
       }
-      const { signal } = run;
+      const mine = run;
+      const { signal } = mine;
       const canvas = document.createElement("canvas");
+      // Whatever goes wrong, now or later: the page goes on with pictures, and all of its texts and figures.
+      const giveUp = (error: unknown) => {
+        if (signal.aborted) return;
+        mine.abort();
+        canvas.remove();
+        stage.current = null;
+        home.dataset.live = "picture";
+        console.error(
+          "3D could not start on this device; showing a picture instead.",
+          error,
+        );
+      };
+      const late = setTimeout(
+        () => giveUp(new Error("It took too long.")),
+        PATIENCE,
+      );
+      signal.addEventListener("abort", () => clearTimeout(late));
       try {
         const { Stage } = await load();
         signal.throwIfAborted();
@@ -53,31 +84,27 @@ export function Studio({ figures, dates, topics }: Omit<Options, "font">) {
           canvas,
           { figures, dates, topics, font },
           signal,
+          giveUp,
         );
+        clearTimeout(late);
         signal.addEventListener("abort", () => opened.close());
         stage.current = opened;
         home.dataset.live = opened.backend;
       } catch (error) {
-        if (signal.aborted) return;
-        canvas.remove();
-        home.dataset.live = "picture";
-        console.error(
-          "3D could not start on this device; showing a picture instead.",
-          error,
-        );
+        giveUp(error);
       }
     };
     // The page itself comes first.
-    let idle = 0;
+    let forget = () => {};
     const wait = () => {
-      idle = requestIdleCallback(start, { timeout: 1200 });
+      forget = whenIdle(start);
     };
     if (document.readyState === "complete") wait();
     else addEventListener("load", wait, { once: true });
     calm.addEventListener("change", start);
     return () => {
       removeEventListener("load", wait);
-      cancelIdleCallback(idle);
+      forget();
       calm.removeEventListener("change", start);
       run.abort();
       stage.current = null;

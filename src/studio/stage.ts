@@ -1,5 +1,6 @@
 import { found } from "./document";
 import { type FormName, isForm } from "./forms";
+import { REMARKS } from "./moves";
 import { Pace } from "./pace";
 import { SILENCE } from "./pen";
 import {
@@ -36,10 +37,14 @@ const THINK = 1.15;
 const ANSWER = 2.7;
 /** Seconds in which the answer appears around it, and goes away again. */
 const APPEAR = 0.35;
+/** This many touches within so many seconds are too many: it falls apart. */
+const ENOUGH = { touches: 4, seconds: 2.4 };
 /** The most pixels worth drawing: beyond this it looks the same and only gets slower. */
 const PIXELS = 3_200_000;
 /** Pixels per point at most, for every step of the pace. From the third one on there is no glow either. */
 const SHARP = [2, 1.4, 1, 0.75];
+/** Whether the texts come and go with the scrolling, see globals.css. Not every browser can do that yet. */
+const FADES = globalThis.CSS?.supports("animation-timeline: view()") ?? false;
 /** How long the robot takes to wake up. */
 const WAKE = 1.7;
 
@@ -170,6 +175,12 @@ export class Stage {
     next: 0,
   };
   private over: HTMLElement | null = null;
+  /** The scenes with a giant figure, and the text that comes after each one. */
+  private scenes: {
+    name: ShotName;
+    text: HTMLElement;
+    next: Element | null;
+  }[] = [];
   /** The jobs on the page, and everything that was done there. */
   private jobs: HTMLElement[] = [];
   private things: HTMLElement[] = [];
@@ -179,20 +190,30 @@ export class Stage {
   private constructor(
     private world: World,
     private topics: readonly Topic[],
+    private fail: (error: unknown) => void,
   ) {}
 
   static async open(
     canvas: HTMLCanvasElement,
     options: Options,
     signal: AbortSignal,
+    fail: (error: unknown) => void,
   ) {
-    await document.fonts.load(`600 66px ${options.font}`);
+    // Without its typeface the robot still works.
+    await document.fonts.load(`600 66px ${options.font}`).catch(() => {});
     signal.throwIfAborted();
     const small = Math.min(innerWidth, innerHeight) < 600;
     const world = await World.open(canvas, small, options);
     try {
       signal.throwIfAborted();
-      const stage = new Stage(world, options.topics);
+      const stage = new Stage(world, options.topics, fail);
+      // Phones take the graphics card away from pages they need the memory of.
+      const { renderer } = world;
+      const stop = renderer.onDeviceLost.bind(renderer);
+      renderer.onDeviceLost = (info) => {
+        stop(info);
+        fail(new Error(info.message));
+      };
       stage.measure();
       stage.cut();
       await world.prepare();
@@ -237,7 +258,15 @@ export class Stage {
     ])
       signal.addEventListener("abort", off);
     addEventListener("pointermove", (e) => this.point(e), passive);
-    addEventListener("pointerdown", (e) => this.touch(e), passive);
+    addEventListener(
+      "pointerdown",
+      (e) => {
+        if (e.pointerType !== "mouse") this.pick(e);
+      },
+      passive,
+    );
+    // Not already when a finger comes down: that may be the beginning of scrolling.
+    addEventListener("click", (e) => this.touch(e), passive);
     document.documentElement.addEventListener(
       "pointerleave",
       () => {
@@ -272,6 +301,15 @@ export class Stage {
       })
       .sort((a, b) => a.from - b.from);
     if (found.length > 0) this.stations = found;
+    const sections = inPage("[data-shot]");
+    this.scenes = sections.flatMap((section, i) => {
+      const { shot: name } = section.dataset;
+      const text = section.querySelector<HTMLElement>(
+        ":scope > .scene-view > .scene-text",
+      );
+      const next = sections[i + 1]?.querySelector(".scene-text, h2") ?? null;
+      return isShot(name) && text ? [{ name, text, next }] : [];
+    });
     this.jobs = inPage('[data-shot="work"] li[data-say]');
     // Not each for itself: on phones they are only their name and their text, without a box around both.
     this.things = this.jobs.flatMap((job) => [
@@ -307,6 +345,7 @@ export class Stage {
     this.journey = 1.6;
     this.flight = null;
     this.typed = "";
+    this.remark = { text: "", left: 0 };
     this.over = null;
     this.item = { at: null, next: 0 };
   }
@@ -334,24 +373,53 @@ export class Stage {
     this.pointed = at ? { at, told: Math.floor(this.shot.told) } : null;
   }
   /** Whether the pointer is on the robot, with nothing of the page in between. */
-  private hits(e: PointerEvent) {
+  private hits(e: MouseEvent) {
     if ((e.target as Element).closest?.(INTERACTIVE)) return false;
     if (this.shot.dim > 0.3) return false;
     const { face, canvas } = this.world;
     const x = ((e.clientX / innerWidth) * 2 - 1 - face.x) * this.screen.aspect;
     const y = 1 - (e.clientY / canvas.clientHeight) * 2 - face.y;
     const size = 2 / this.shot.high;
-    return Math.abs(x) < 1.2 * size && y < 0.8 * size && y > -3 * size;
+    return Math.abs(x) < 1.2 * size && y < 1.35 * size && y > -3 * size;
   }
-  /** Touching the robot makes it jump and say something else. */
-  private touch(e: PointerEvent) {
-    if (e.pointerType !== "mouse") this.pick(e);
+  /** Every part of the robot has its own answer to being touched. */
+  private touch(e: MouseEvent) {
     if (e.button || !this.hits(e)) return;
-    const { act } = this.world;
-    act.bounce(0.7);
-    if (this.place && scripts[this.place]) speech.next();
-    else if (this.shot.arms > 0.99) act.wave(1.4);
+    const { shot, place, world } = this;
+    const { act, canvas } = world;
+    if (!act.whole) return;
+    const part = world.partAt(
+      (e.clientX / innerWidth) * 2 - 1,
+      1 - (e.clientY / canvas.clientHeight) * 2,
+    );
+    // While it reads, walks or is still being put together, it can't do without any of its parts.
+    const busy =
+      shot.paper > 0.1 ||
+      Math.abs(shot.walk - Math.round(shot.walk)) > 0.05 ||
+      Math.min(shot.head, shot.eyes, shot.mouth, shot.voice, shot.screen) <
+        0.99 ||
+      Math.min(shot.arms, shot.legs) < 0.99;
+    if (busy || !part) {
+      act.bounce(0.7);
+      if (place && scripts[place]) speech.next();
+      return;
+    }
+    const now = performance.now();
+    this.touches = this.touches.filter((t) => now - t < ENOUGH.seconds * 1000);
+    this.touches.push(now);
+    if (this.touches.length >= ENOUGH.touches && act.burst()) {
+      this.touches = [];
+      this.remark = { text: "Oops", left: 9 };
+      return;
+    }
+    if (!act.poke(part)) return;
+    const text = REMARKS[part];
+    if (text) this.remark = { text, left: 1.5 };
+    if (place && scripts[place] && (place !== "hello" || !text)) speech.next();
   }
+  private touches: number[] = [];
+  /** What the sign says about being touched, and for how many more seconds. */
+  private remark = { text: "", left: 0 };
 
   private run() {
     cancelAnimationFrame(this.raf);
@@ -362,8 +430,15 @@ export class Stage {
   }
 
   private tick = (now: number) => {
-    const { world } = this;
     this.raf = requestAnimationFrame(this.tick);
+    try {
+      this.frame(now);
+    } catch (error) {
+      this.fail(error);
+    }
+  };
+  private frame(now: number) {
+    const { world } = this;
     const raw = (now - this.last) / 1000;
     this.last = now;
     const { flight } = this;
@@ -391,12 +466,32 @@ export class Stage {
       : 0;
     lean.x += (pointer.x * SWAY.x * far - lean.x) * k;
     lean.y += (pointer.y * -SWAY.y * far - lean.y) * k;
+    world.free = this.room();
     world.aim(this.standing(this.shot), lean);
     world.step(dt);
     world.draw();
     speech.tell("frame", world.placed);
     if (this.pace.frame(raw)) this.measure();
-  };
+  }
+
+  /**
+   * How much room the page leaves the giant figures. This goes by where the texts are, not by the clock: a figure is
+   * gone before a text gets to it, however fast someone scrolls.
+   */
+  private room() {
+    return Object.fromEntries(
+      this.scenes.map(({ name, text, next }) => {
+        // Its own text is above it only once that has come to a stand.
+        const low = text.getBoundingClientRect().top - text.offsetTop;
+        const own = 1 - low / (innerHeight * 0.03);
+        const coming = next?.getBoundingClientRect().top ?? innerHeight * 2;
+        // Where the next scene's text fades in it can't be seen until it is further up than that.
+        const end = FADES && next?.matches(".scene-text") ? 0.68 : 0.96;
+        const other = (coming / innerHeight - end) / 0.14;
+        return [name, clamp(Math.min(own, other))];
+      }),
+    );
+  }
 
   /** Keeps up with the scrolling, a little behind it. */
   private follow(goal: Shot, dt: number) {
@@ -459,6 +554,10 @@ export class Stage {
     act.denies = 0;
     world.sound = 0;
     this.spoken += dt;
+    const { remark } = this;
+    remark.left = Math.max(0, remark.left - dt);
+    if (remark.text === "Oops" && act.whole)
+      this.remark = { text: "All good", left: 1.4 };
     const script = scripts[name];
     if (script && this.up > WAKE * 0.7) this.say(script);
     track.step(this.spoken - LOOK.sync, this.shot.track * act.awake);
@@ -574,6 +673,7 @@ export class Stage {
   private caption(name: ShotName) {
     const { shot, item, question } = this;
     if (this.up < WAKE) return "";
+    if (this.remark.left > 0) return this.remark.text;
     if (name === "contact" || name === "hello") {
       const at = this.over?.closest(`[data-shot="${name}"]`) && this.over;
       const says = (at as HTMLElement | null)?.dataset.say;

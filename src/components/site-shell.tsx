@@ -24,6 +24,10 @@ export function SiteShell({ children }: { children: ReactNode }) {
       >
         Skip to content
       </a>
+      {/* Only an element where scripts are off: see the variants in globals.css. */}
+      <noscript>
+        <i className="no-scripts" hidden />
+      </noscript>
       <Studio figures={figures} dates={dates} topics={topics} />
       <SmoothScroll />
       <SiteHeader />

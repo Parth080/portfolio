@@ -18,8 +18,10 @@ import {
   type Object3D,
   PerspectiveCamera,
   PointLight,
+  Raycaster,
   RenderPipeline,
   Scene,
+  Vector2,
   Vector3,
   WebGPURenderer,
 } from "three/webgpu";
@@ -31,7 +33,7 @@ import { Gates } from "./gates";
 import { createLight, type Light } from "./light";
 import { Paper } from "./paper";
 import { type Asked, SILENCE } from "./pen";
-import { buildRobot, type Robot } from "./robot";
+import { buildRobot, type PartName, type Robot } from "./robot";
 import { createFloor, glow, glowAt, wall } from "./room";
 import {
   GATE,
@@ -40,6 +42,7 @@ import {
   MARKS,
   type Screen,
   type Shot,
+  type ShotName,
   take,
 } from "./shots";
 import { createSkins, LAMP, type Skins } from "./skins";
@@ -88,6 +91,8 @@ export class World {
   private page = { w: 1, h: 1, edge: -1, column: -1 };
   /** Without the glow around bright things, for slower devices. */
   simple = false;
+  /** How much room the page has for the giant figure of a scene, 0 to 1. All of it where nothing is said. */
+  free: Partial<Record<ShotName, number>> = {};
   /** 0 a dark room, 1 fully lit. */
   power = 1;
   /** The sound of its voice right now, from 0 to 1. */
@@ -113,7 +118,10 @@ export class World {
     this.floor = createFloor(small ? 0.4 : 0.5);
     this.robot = buildRobot(this.skins, font);
     this.act = new Act(this.robot);
-    this.figures = new Figures(figures);
+    this.figures = new Figures(
+      figures,
+      MARKS.map(({ mark }) => mark),
+    );
     this.paper = new Paper(font, this.robot.face.eyes.length);
     this.gates = new Gates(this.skins, dates, font);
     scene.add(
@@ -224,10 +232,10 @@ export class World {
     camera.updateMatrixWorld();
     glowAt.value = 0;
     this.dim.value = shot.dim;
-    const [before, now] = [this.shot?.topic ?? 0, shot.topic].map((topic) =>
-      MARKS.findIndex((one) => one.topic === Math.floor(topic)),
+    this.figures.light(
+      litAt(shot),
+      MARKS.map(({ shot }) => this.free[shot] ?? 1),
     );
-    this.figures.light(litAt(shot), before === now ? undefined : [before, now]);
     const aspect = page.w / page.h;
     const { edge, column } = page;
     this.figures.align({
@@ -250,8 +258,8 @@ export class World {
     if (!shot) return;
     act.step(dt, shot);
     let [power, x, y, z] = [0, 0, 0, 0];
+    this.figures.step(dt);
     for (const figure of this.figures.all) {
-      figure.step(dt);
       if (figure.shine <= power) continue;
       power = figure.shine;
       const { position, scale } = figure.group;
@@ -311,6 +319,25 @@ export class World {
       .setFromMatrixPosition(this.robot.head.matrixWorld)
       .project(this.camera);
     return { x, y };
+  }
+  private ray = new Raycaster();
+  /** The part of the robot at this spot of the screen, -1 to 1, if there is one. */
+  partAt(x: number, y: number): PartName | null {
+    this.ray.setFromCamera(new Vector2(x, y), this.camera);
+    let [near, name]: [number, PartName | null] = [
+      Number.POSITIVE_INFINITY,
+      null,
+    ];
+    // The antenna is thinner than a fingertip, so close is good enough.
+    const { antennaTip } = this.robot.joints;
+    const tip = this.at.set(0, 0.5, 0).applyMatrix4(antennaTip.matrixWorld);
+    if (this.ray.ray.distanceToPoint(tip) < 0.14) return "antenna";
+    for (const part of this.robot.parts) {
+      if (!part.object.visible) continue;
+      const [hit] = this.ray.intersectObject(part.object);
+      if (hit && hit.distance < near) [near, name] = [hit.distance, part.name];
+    }
+    return name;
   }
   /** Which way something in the room is from its head, in radians to the right and up. */
   toward(spot: Vector3) {

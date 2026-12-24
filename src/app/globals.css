@@ -8,9 +8,9 @@
 @custom-variant low (@media (max-height: 34rem) and (min-width: 35rem));
 /* The 3D scene runs, or is about to. Has to match STILL in src/studio/shots.ts. */
 @custom-variant lively {
-  @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  @media (prefers-reduced-motion: no-preference) {
     @media (min-height: 34.01rem) or (max-width: 34.99rem) {
-      :root:not(:has(.studio[data-live="picture"])) & {
+      :root:not(:has(.studio[data-live="picture"], .no-scripts)) & {
         @slot;
       }
     }
@@ -24,23 +24,20 @@
   @media (max-height: 34rem) and (min-width: 35rem) {
     @slot;
   }
-  @media (scripting: none) {
-    @slot;
-  }
-  :root:has(.studio[data-live="picture"]) & {
+  :root:has(.studio[data-live="picture"], .no-scripts) & {
     @slot;
   }
 }
 
 /* The robot walks past the jobs. Has to match WALK in src/studio/shots.ts. */
 @custom-variant walk {
-  @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  @media (prefers-reduced-motion: no-preference) {
     @media (
         (min-width: 60rem) and (min-height: 37.5rem) and (
           min-aspect-ratio: 9 / 10
         )
       ) or ((max-aspect-ratio: 9 / 10) and (min-height: 44rem)) {
-      :root:not(:has(.studio[data-live="picture"])) & {
+      :root:not(:has(.studio[data-live="picture"], .no-scripts)) & {
         @slot;
       }
     }
@@ -281,10 +278,8 @@
   transition: opacity 300ms 500ms;
 }
 /* For what only works with scripts. */
-@media (scripting: none) {
-  .scripted.scripted {
-    display: none;
-  }
+:root:has(.no-scripts) .scripted.scripted {
+  display: none;
 }
 
 /* ---- Header */
@@ -520,7 +515,8 @@
   line-height: 1.3;
   text-wrap: balance;
   @variant lively {
-    position: absolute;
+    /* The figure stands still on the screen while the page scrolls, and so does this. */
+    position: fixed;
     top: 0;
     left: 0;
     max-width: min(38vw, 35rem);
@@ -639,7 +635,7 @@
 .voice:hover .voice-again {
   color: var(--color-ink);
 }
-@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+@media (prefers-reduced-motion: no-preference) {
   .voice-word {
     animation: spoken 260ms calc(1.1s + var(--s)) ease-out both;
   }
@@ -1155,8 +1151,8 @@
 /* Has to match RING in src/studio/shots.ts. Without 3D it stays a list. */
 @media (min-width: 60rem) and (min-height: 34.01rem) and (
     min-aspect-ratio: 9 / 10
-  ) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
-  :root:not(:has(.studio[data-live="picture"])) {
+  ) and (prefers-reduced-motion: no-preference) {
+  :root:not(:has(.studio[data-live="picture"], .no-scripts)) {
     & .carousel {
       height: calc(100svh + var(--count) * 72svh);
     }

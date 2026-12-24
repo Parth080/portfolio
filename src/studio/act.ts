@@ -1,5 +1,6 @@
 import { Euler, Quaternion, Vector3 } from "three/webgpu";
-import { HIP, LEG, type PartName, type Robot } from "./robot";
+import { ANSWERS, Moves } from "./moves";
+import { HIP, LEG, type PartName, type Robot, SIGN } from "./robot";
 import { type Built, lift, type Shot } from "./shots";
 import { type Mouth, REST } from "./speech";
 
@@ -64,16 +65,19 @@ export class Act {
   private hop = new Spring(0, 160, 9);
   private jolt = new Spring(0, 260, 13);
   private whip = new Spring(0, 130, 5);
-  private raised = new Spring(0, 60, 11);
+  /** Its right arm, which it greets with, and its left one. */
+  private raised = [new Spring(0, 60, 11), new Spring(0, 60, 11)];
   private shrug = new Spring(0, 80, 14);
   private shake = new Spring(0, 90, 15);
   private pace = new Spring(0, 40, 12);
   private walked = 0;
-  private waving = 0;
+  private waving = [0, 0];
+  private moves = new Moves();
   private lid = { next: 2.4, shut: 0 };
   private idle = { x: 0, y: 0, next: 0 };
   private seen = new Map<PartName, number>();
   private flash = new Map<PartName, number>();
+  private left = new Map<PartName, number>();
 
   constructor(private robot: Robot) {}
 
@@ -83,7 +87,29 @@ export class Act {
     this.whip.speed += 6 * power;
   }
   wave(seconds = 2.2) {
-    this.waving = seconds;
+    this.waving = [seconds, 0];
+  }
+  /** Someone touches a part of it. False if it is still busy with the last time. */
+  poke(part: PartName) {
+    const { moves } = this;
+    if (moves.is("apart")) return false;
+    const move = ANSWERS[part];
+    if (move && !moves.start(move, part)) return false;
+    if (part === "armL") this.waving[0] = 1.5;
+    if (part === "armR") this.waving[1] = 1.5;
+    if (part === "antenna") this.whip.speed += 16;
+    if (part === "torso") this.bounce(1.1);
+    else this.whip.speed += 4;
+    this.flash.set(part, 1);
+    return true;
+  }
+  /** Enough of it: everything comes off, and goes back on. */
+  burst() {
+    return this.moves.start("apart", "torso");
+  }
+  /** Whether all of it is where it belongs. */
+  get whole() {
+    return !this.moves.is("apart");
   }
   /** A nod, when it has the answer. */
   agree() {
@@ -93,7 +119,10 @@ export class Act {
 
   step(dt: number, shot: Shot) {
     this.time += dt;
-    const { robot, time } = this;
+    const { robot, time, moves } = this;
+    moves.step(dt);
+    const beat = moves.knocks("beat", 3);
+    const laugh = moves.knocks("laugh", 4);
     const { joints, face } = robot;
     const up = this.awake;
     const { loud } = this.says;
@@ -105,7 +134,8 @@ export class Act {
     const stride = shot.walk * STEPS * Math.PI;
     const swing = Math.sin(stride) * pace;
     for (const { side, hip } of joints.legs) {
-      hip.rotation.x = -swing * side * 0.46;
+      const kick = moves.arc("kick", side < 0 ? "legL" : "legR");
+      hip.rotation.x = -swing * side * 0.46 - kick * 0.75;
       hip.position.y = HIP + clamp(Math.cos(stride) * side) * pace * 0.13;
       hip.position.z = swing * side * 0.12;
     }
@@ -114,9 +144,13 @@ export class Act {
     const floating = 1 - Math.max(0, shot.legs);
     const hop = Math.max(-0.05, this.hop.to(0, dt));
     robot.root.position.y =
-      lift(shot) + hop + floating * Math.sin(time * 1.1) * 0.05;
-    robot.root.rotation.y =
+      lift(shot) +
+      hop +
+      moves.hold("apart") * 0.1 +
+      floating * Math.sin(time * 1.1) * 0.05;
+    const facing =
       shot.turn * RAD + Math.sin(time * 0.6) * 0.025 * up * (1 + floating);
+    robot.root.rotation.y = facing + moves.turn("twirl");
     robot.body.position.y =
       LEG + 0.7 + Math.sin(time * 1.9) * 0.009 * up - Math.abs(swing) * 0.05;
     robot.body.rotation.x = this.jolt.to(0, dt) * 0.05 + pace * 0.03;
@@ -134,7 +168,7 @@ export class Act {
       };
     }
     const goal = this.look ?? this.idle;
-    const wish = clamp(goal.x - robot.root.rotation.y, -1.05, 1.05);
+    const wish = clamp(goal.x - facing, -1.05, 1.05);
     const asleep = 0.34 * (1 - up);
     const yaw = this.yaw.to(wish * 0.8 * up, dt);
     const nod = this.nod.to(
@@ -144,11 +178,17 @@ export class Act {
     const shrug = this.shrug.to(this.unsure * clamp(shot.arms), dt);
     const shake = this.shake.to(this.denies, dt) * Math.sin(time * 9) * 0.24;
     robot.head.rotation.set(
-      nod + loud * 0.03,
-      yaw - swing * 0.09 + shake,
-      -yaw * 0.07 + Math.sin(time * 0.7) * 0.012 * up - shrug * 0.12,
+      nod + loud * 0.03 + beat * 0.3 - laugh * 0.1,
+      yaw - swing * 0.09 + shake + moves.turn("spin"),
+      -yaw * 0.07 +
+        Math.sin(time * 0.7) * 0.012 * up -
+        shrug * 0.12 +
+        (moves.hold("wink", "eyeL") - moves.hold("wink", "eyeR")) * 0.13,
     );
-    robot.head.position.y = 0.7 - 0.035 * (1 - up) + loud * 0.008;
+    robot.head.position.y =
+      0.7 - 0.035 * (1 - up) + loud * 0.008 + moves.arc("spin") * 0.1;
+    robot.sign.position.y = SIGN + moves.arc("flip") * 0.42;
+    robot.sign.rotation.y = moves.turn("flip");
 
     // ---- Eyes
     const eyeX = clamp((wish - yaw) * 0.55 + wish * 0.12, -0.22, 0.22);
@@ -161,9 +201,10 @@ export class Act {
     this.lid.shut = Math.max(0, this.lid.shut - dt / 0.17);
     const blink = 1 - Math.sin(this.lid.shut * Math.PI) ** 2;
     const lids = clamp((up - 0.35) / 0.4) * blink;
-    for (const eye of face.eyes) {
+    for (const [i, eye] of face.eyes.entries()) {
+      const wink = moves.hold("wink", i ? "eyeR" : "eyeL");
       eye.at.value.setRGB(eyeX, eyeY, 0);
-      eye.open.value = Math.max(0.03, lids);
+      eye.open.value = Math.max(0.03, lids * (1 - wink));
       eye.calm.value += (1 - this.unsure - eye.calm.value) * clamp(dt * 7);
     }
 
@@ -171,7 +212,8 @@ export class Act {
     const talk = loud * up;
     const { mouth } = face;
     const soon = clamp(dt * 30);
-    mouth.open.value += (this.says.open * up - mouth.open.value) * soon;
+    const open = Math.max(this.says.open * up, laugh);
+    mouth.open.value += (open - mouth.open.value) * soon;
     mouth.wide.value += (this.says.wide - mouth.wide.value) * soon;
     const still = loud < 0.001 && mouth.open.value < 0.03;
     mouth.smile.value +=
@@ -179,18 +221,20 @@ export class Act {
         mouth.smile.value) *
       clamp(dt * (still ? 4 : 20));
     joints.membrane.position.z =
-      Math.sin(time * 88) * 0.014 * talk + talk * 0.022;
+      Math.sin(time * 88) * 0.014 * talk + talk * 0.022 + beat * 0.13;
 
     // ---- Antenna and arms
     joints.antennaTip.rotation.z =
       this.whip.to(this.yaw.speed * 0.12, dt) * 0.4;
     joints.antennaTip.rotation.x = -this.hop.speed * 0.03;
-    this.waving = Math.max(0, this.waving - dt);
-    const raised = this.raised.to(this.waving > 0 ? 1 : 0, dt);
+    this.waving = this.waving.map((left) => Math.max(0, left - dt));
+    const raised = this.raised.map((arm, i) =>
+      arm.to(this.waving[i] > 0 ? 1 : 0, dt),
+    );
     for (const { side, shoulder, elbow, claws } of joints.arms) {
-      const lifted = side > 0 ? 0 : raised;
+      const lifted = raised[side > 0 ? 1 : 0];
       const idle = Math.sin(time * 0.95 + side) * 0.03 * up;
-      shoulder.position.y = 0.26 + shrug * 0.06;
+      shoulder.position.y = 0.26 + shrug * 0.06 + (laugh + beat) * 0.05;
       shoulder.rotation.set(
         idle - 0.05 + hop * 0.5 + swing * side * 0.42 - shrug * 0.22,
         0,
@@ -212,7 +256,7 @@ export class Act {
     }
 
     robot.root.updateMatrixWorld(true);
-    this.pose(shot, dt, loud);
+    this.pose(shot, dt, loud, beat);
   }
 
   private p = new Vector3();
@@ -221,7 +265,7 @@ export class Act {
   private e = new Euler();
 
   /** Puts every part where it belongs, or lets it hover nearby. */
-  private pose(shot: Shot, dt: number, loud: number) {
+  private pose(shot: Shot, dt: number, loud: number, beat: number) {
     const { p, q, s, e, time } = this;
     this.robot.parts.forEach((part, i) => {
       const { name, object, socket, away, tilt, screw, data } = part;
@@ -248,10 +292,21 @@ export class Act {
         );
         object.quaternion.multiply(q.setFromEuler(e));
       }
+      const off = this.moves.off(name);
+      if (off) {
+        const near = clamp(on);
+        p.set(off.x, off.y, off.z).multiplyScalar(near);
+        object.position.add(p.applyQuaternion(object.quaternion));
+        e.set(0, 0, Math.sin(time * 2.4 + i * 1.7) * 0.22 * off.left * near);
+        object.quaternion.multiply(q.setFromEuler(e));
+      }
+      const left = off?.left ?? 0;
+      const landed = left === 0 && (this.left.get(name) ?? 0) > 0;
+      this.left.set(name, left);
       object.scale.setScalar(on < 0 ? 1 + on : 1);
       const before = this.seen.get(name) ?? on;
       this.seen.set(name, on);
-      if (key && before < 0.985 && on >= 0.985) {
+      if (key && on >= 0.985 && (before < 0.985 || landed)) {
         this.flash.set(name, 1);
         this.jolt.speed += name.startsWith("leg") ? 3 : -5;
         this.whip.speed += 5;
@@ -259,7 +314,7 @@ export class Act {
       const flash = Math.max(0, (this.flash.get(name) ?? 0) - dt / 0.7);
       this.flash.set(name, flash);
       const power = clamp((on - 0.9) / 0.1) * clamp((this.awake - 0.2) / 0.3);
-      const pulse = name === "voice" ? 0.62 + loud * 0.9 : 0.8;
+      const pulse = name === "voice" ? 0.62 + (loud + beat) * 0.9 : 0.8;
       data.lit = power * (pulse + flash * 0.8);
       const { face } = this.robot;
       if (name === "mouth") face.mouth.lit.value = power * (1 + flash * 0.4);

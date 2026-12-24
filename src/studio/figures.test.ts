@@ -94,7 +94,7 @@ describe("figures that take turns in one place", () => {
     });
   const run = (figures: Figures, seconds: number, each = () => {}) => {
     for (let t = 0; t < seconds; t += 1 / 60) {
-      for (const one of figures.all) one.step(1 / 60);
+      figures.step(1 / 60);
       each();
     }
   };
@@ -105,12 +105,12 @@ describe("figures that take turns in one place", () => {
       [0, 1],
       [1, 0],
     ]) {
-      const figures = new Figures(texts);
+      const figures = new Figures(texts, [0, 0, 0]);
       const lit = (at: number) => texts.map((_, i) => Number(i === at));
       figures.light(lit(from));
       run(figures, 1);
       expect(figures.all.map(({ power }) => power)).toEqual(lit(from));
-      figures.light(lit(to), [from, to]);
+      figures.light(lit(to));
       run(figures, 0.8, () => {
         figures.light(lit(to));
         const all = shown(figures).flat();
@@ -125,20 +125,53 @@ describe("figures that take turns in one place", () => {
   });
 
   it("keep up when the page rushes past several of them", () => {
-    const figures = new Figures(texts);
+    const figures = new Figures(texts, [0, 0, 0]);
     figures.light([1, 0, 0]);
     run(figures, 1);
-    figures.light([0, 1, 0], [0, 1]);
-    run(figures, 0.1);
-    figures.light([0, 0, 1], [1, 2]);
-    run(figures, 0.8, () => figures.light([0, 0, 1]));
+    figures.light([0, 1, 0]);
+    run(figures, 0.1, () => figures.light([0, 1, 0]));
+    run(figures, 1.5, () => figures.light([0, 0, 1]));
     expect(figures.all.map(({ power }) => power)).toEqual([0, 0, 1]);
   });
 
   it("just light up where nothing has been there before", () => {
-    const figures = new Figures(texts);
-    figures.light([0, 0, 1], [0, 2]);
+    const figures = new Figures(texts, [0, 0, 0]);
+    figures.light([0, 0, 1]);
     run(figures, 1);
     expect(figures.all.map(({ power }) => power)).toEqual([0, 0, 1]);
+  });
+
+  it("never stand in each other, whatever order they come in", () => {
+    // The first two share a place, the last one has its own.
+    const figures = new Figures(texts, [0, 0, 1]);
+    const order = [0, 1, 0, 2, 1, 2, 0, 1, 2, 0];
+    for (const hurry of [0.05, 0.12, 0.3, 0.7])
+      for (const at of order) {
+        const goals = texts.map((_, i) => Number(i === at));
+        run(figures, hurry, () => {
+          figures.light(goals);
+          // While one turns over into another, no sign of the old one is left where the new one comes up.
+          const all = shown(figures).map((signs) => signs.map((s) => s.seen));
+          const seen = all.map((signs) => Math.max(...signs) > 0.02);
+          expect(Number(seen[0] || seen[1]) + Number(seen[2])).toBeLessThan(2);
+          if (!seen[0] || !seen[1]) return;
+          const [a, b] = all;
+          const first = (s: number[]) => s.findIndex((v) => v > 0);
+          const last = (s: number[]) => s.findLastIndex((v) => v > 0);
+          expect(last(a) < first(b) || last(b) < first(a)).toBe(true);
+        });
+      }
+  });
+
+  it("are gone at once where the page has no room for them", () => {
+    const figures = new Figures(texts, [0, 0, 0]);
+    figures.light([1, 0, 0]);
+    run(figures, 1);
+    figures.light([1, 0, 0], [0, 0, 0]);
+    figures.step(1 / 60);
+    expect(figures.all.map(({ power }) => power)).toEqual([0, 0, 0]);
+    figures.light([1, 0, 0]);
+    figures.step(1 / 60);
+    expect(figures.all[0].power).toBe(1);
   });
 });
