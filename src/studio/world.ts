@@ -18,8 +18,10 @@ import {
   type Object3D,
   PerspectiveCamera,
   PointLight,
+  Raycaster,
   RenderPipeline,
   Scene,
+  Vector2,
   Vector3,
   WebGPURenderer,
 } from "three/webgpu";
@@ -31,7 +33,7 @@ import { Gates } from "./gates";
 import { createLight, type Light } from "./light";
 import { Paper } from "./paper";
 import { type Asked, SILENCE } from "./pen";
-import { buildRobot, type Robot } from "./robot";
+import { buildRobot, type PartName, type Robot } from "./robot";
 import { createFloor, glow, glowAt, wall } from "./room";
 import {
   GATE,
@@ -311,6 +313,25 @@ export class World {
       .setFromMatrixPosition(this.robot.head.matrixWorld)
       .project(this.camera);
     return { x, y };
+  }
+  private ray = new Raycaster();
+  /** The part of the robot at this spot of the screen, -1 to 1, if there is one. */
+  partAt(x: number, y: number): PartName | null {
+    this.ray.setFromCamera(new Vector2(x, y), this.camera);
+    let [near, name]: [number, PartName | null] = [
+      Number.POSITIVE_INFINITY,
+      null,
+    ];
+    // The antenna is thinner than a fingertip, so close is good enough.
+    const { antennaTip } = this.robot.joints;
+    const tip = this.at.set(0, 0.5, 0).applyMatrix4(antennaTip.matrixWorld);
+    if (this.ray.ray.distanceToPoint(tip) < 0.14) return "antenna";
+    for (const part of this.robot.parts) {
+      if (!part.object.visible) continue;
+      const [hit] = this.ray.intersectObject(part.object);
+      if (hit && hit.distance < near) [near, name] = [hit.distance, part.name];
+    }
+    return name;
   }
   /** Which way something in the room is from its head, in radians to the right and up. */
   toward(spot: Vector3) {

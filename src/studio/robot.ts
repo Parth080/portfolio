@@ -59,6 +59,8 @@ export const HIP = -0.71;
 /** Where the eyes and the mouth sit on the face. */
 const EYE = { x: 0.43, y: 0.1 };
 const MOUTH = -0.27;
+/** How high on the head its sign is plugged in. */
+export const SIGN = 0.69;
 
 const HEAD = [2.06, 1.32, 1.34, 4.2] as const;
 const TORSO = [1.56, 1.32, 1.14, 3.9] as const;
@@ -277,6 +279,7 @@ export function buildRobot(skins: Skins, font: string) {
 
   // ---- Screen: plugs into the slot on top
   const screen = createScreen(font);
+  let sign: Object3D;
   {
     const data = { lit: 0 };
     const object = new Model()
@@ -288,7 +291,7 @@ export function buildRobot(skins: Skins, font: string) {
       .build(skins, data);
     screen.mesh.position.set(0, 0.3, 0.0605);
     object.add(screen.mesh);
-    add("screen", head, [0.24, 0.69, 0], object, data, {
+    sign = add("screen", head, [0.24, SIGN, 0], object, data, {
       away: [0.35, 0.75, 0.3],
       tilt: [0.12, -0.55, -0.2],
     });
@@ -425,6 +428,7 @@ export function buildRobot(skins: Skins, font: string) {
     body,
     neck,
     head,
+    sign,
     parts,
     joints: { antennaTip, membrane, arms, legs },
     face: { eyes, mouth, screen, track },
