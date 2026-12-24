@@ -509,7 +509,9 @@ test("without JavaScript the page can be read, projects open and messages arrive
   await standsStill(page);
   // Nothing on offer that couldn't work.
   await expect(page.getByText("Read another one")).toBeHidden();
-  await expect(page.getByText("Copy email")).toBeHidden();
+  const copies = page.locator(".copy");
+  await expect(copies).toHaveCount(2);
+  for (const copy of await copies.all()) await expect(copy).toBeHidden();
   const project = projects(page).first();
   const name = await project.locator("h3").innerText();
   await project.click();
@@ -523,6 +525,35 @@ test("without JavaScript the page can be read, projects open and messages arrive
   await page.getByRole("button", { name: "Send message" }).click();
   await expect(page.getByText("Got it, thank you")).toBeVisible();
   await context.close();
+});
+
+test("email, phone and résumé are on the first screen, and all of them lead somewhere", async ({
+  page,
+  request,
+}) => {
+  // About what is left of a small laptop's screen.
+  await page.setViewportSize({ width: 1296, height: 612 });
+  await page.goto("/");
+  await live(page);
+  for (const place of [".hero", "#contact"]) {
+    const part = page.locator(place);
+    const mail = part.locator('a[href="mailto:abhangparth@gmail.com"]');
+    const phone = part.locator('a[href="tel:+919552903486"]');
+    if (place !== ".hero") await toMiddle(part);
+    await expect(mail).toBeInViewport({ ratio: 1 });
+    await expect(phone).toBeInViewport({ ratio: 1 });
+    const resume = part.getByRole("link", { name: "Résumé" });
+    const file = await request.get((await resume.getAttribute("href")) ?? "");
+    expect(file.headers()["content-type"]).toBe("application/pdf");
+  }
+});
+
+test("the site can say that it and its database are well", async ({
+  request,
+}) => {
+  const health = await request.get("/api/health");
+  expect(health.status()).toBe(200);
+  expect(await health.json()).toEqual({ ok: true });
 });
 
 test("wrong addresses say so and offer a way back", async ({ page }) => {
