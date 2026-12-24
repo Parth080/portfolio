@@ -239,12 +239,15 @@
   height: 100%;
   opacity: 0;
   transition: opacity 500ms;
+  @variant upright {
+    transition-duration: 150ms;
+  }
 }
 .studio[data-live] > canvas {
   opacity: 1;
 }
 /* The robot in the dark, before the light comes on. The 3D scene starts exactly where this is: see robotOf() in
-   src/studio/stage.ts. Without 3D the light is on right away. */
+   src/studio/stage.ts. Without 3D the light is on right away, and on phones as well, which take longer to start it. */
 .hero-robot {
   position: absolute;
   z-index: -1;
@@ -263,6 +266,7 @@
     max-height: 118vw;
     margin-top: 0.5rem;
     translate: -50%;
+    background-image: url("/studio/lit.webp");
   }
   /* All of it under the header. */
   @variant low {
@@ -276,6 +280,10 @@
 :root:has(.studio:is([data-live="webgpu"], [data-live="webgl2"])) .hero-robot {
   opacity: 0;
   transition: opacity 300ms 500ms;
+  /* The room is as bright as it will be, so the dark around the picture has to go quickly. */
+  @variant upright {
+    transition: opacity 250ms 120ms;
+  }
 }
 /* For what only works with scripts. */
 :root:has(.no-scripts) .scripted.scripted {

@@ -43,6 +43,8 @@ const ENOUGH = { touches: 4, seconds: 2.4 };
 const PIXELS = 3_200_000;
 /** Pixels per point at most, for every step of the pace. From the third one on there is no glow either. */
 const SHARP = [2, 1.4, 1, 0.75];
+/** The same for phones. Their points are so small that more can't be told apart. */
+const SHARP_SMALL = [1.5, 1.25, 1, 0.75];
 /** Whether the texts come and go with the scrolling, see globals.css. Not every browser can do that yet. */
 const FADES = globalThis.CSS?.supports("animation-timeline: view()") ?? false;
 /** How long the robot takes to wake up. */
@@ -162,6 +164,8 @@ export class Stage {
   private off = new AbortController();
   private sizes = new ResizeObserver(() => this.measure());
   private pace = new Pace(SHARP.length - 1);
+  /** The size of the canvas the page was measured for. */
+  private size = { w: 0, h: 0 };
   /** Seconds since the 3D scene appeared, and since the current line came up. */
   private up = 0;
   private spoken = 0;
@@ -191,6 +195,7 @@ export class Stage {
     private world: World,
     private topics: readonly Topic[],
     private fail: (error: unknown) => void,
+    private sharp: readonly number[],
   ) {}
 
   static async open(
@@ -206,7 +211,8 @@ export class Stage {
     const world = await World.open(canvas, small, options);
     try {
       signal.throwIfAborted();
-      const stage = new Stage(world, options.topics, fail);
+      const sharp = small ? SHARP_SMALL : SHARP;
+      const stage = new Stage(world, options.topics, fail, sharp);
       // Phones take the graphics card away from pages they need the memory of.
       const { renderer } = world;
       const stop = renderer.onDeviceLost.bind(renderer);
@@ -216,9 +222,20 @@ export class Stage {
       };
       stage.measure();
       stage.cut();
-      await world.prepare();
+      // Upright screens open with a picture that has the light on already. See .hero-robot in globals.css.
+      if (stage.screen.tall) stage.up = WAKE + 0.35;
+      stage.lighten();
+      world.step(0);
+      // At the top of the page that is the robot alone. The other scenes follow while it is already there.
+      const top = scrollY < innerHeight / 2;
+      await world.prepare(!top);
       signal.throwIfAborted();
+      world.draw();
       stage.listen();
+      if (top)
+        world.prepare(true).catch((error) => {
+          if (!stage.off.signal.aborted) fail(error);
+        });
       return stage;
     } catch (error) {
       world.dispose();
@@ -237,7 +254,7 @@ export class Stage {
     const { signal } = this.off;
     const passive = { signal, passive: true };
     this.sizes.observe(document.body);
-    addEventListener("resize", () => this.measure(), passive);
+    addEventListener("resize", () => this.resized(), passive);
     document.addEventListener("visibilitychange", () => this.run(), passive);
     const { act } = this.world;
     for (const off of [
@@ -275,14 +292,25 @@ export class Stage {
       },
       passive,
     );
-    this.world.power = 0;
     this.run();
+  }
+
+  /** On phones the address bar comes and goes with the scrolling. That changes the window, but nothing on the page. */
+  private resized() {
+    const { clientWidth: w, clientHeight: h } = this.world.canvas;
+    if (w !== this.size.w || h !== this.size.h) this.measure();
+  }
+  /** The light comes on, and the robot wakes up. */
+  private lighten() {
+    this.world.power = clamp(this.up / 1.1) ** 1.5;
+    this.world.act.awake = clamp((this.up - 0.35) / WAKE);
   }
 
   /** Reads where the sections are. */
   measure() {
     const { clientWidth: w, clientHeight: h } = this.world.canvas;
     if (!w || !h) return;
+    this.size = { w, h };
     const place = (e: Element) => {
       const { top, height } = e.getBoundingClientRect();
       return { from: top + scrollY, to: top + scrollY + height - h };
@@ -329,7 +357,7 @@ export class Stage {
         ? inPage<HTMLImageElement>(".carousel [data-cover] img")
         : [],
     );
-    const most = SHARP[this.pace.step];
+    const most = this.sharp[this.pace.step];
     this.world.size(
       w,
       h,
@@ -446,8 +474,7 @@ export class Stage {
       return;
     const dt = Math.min(raw, 1 / 20);
     this.up += dt;
-    world.power = clamp(this.up / 1.1) ** 1.5;
-    world.act.awake = clamp((this.up - 0.35) / WAKE);
+    this.lighten();
 
     const y = flight ? flight.y : scrollY;
     const { name } = stationAt(y, this.stations, innerHeight);

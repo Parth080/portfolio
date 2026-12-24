@@ -16,6 +16,7 @@ import {
 import {
   NeutralToneMapping,
   type Object3D,
+  type PassNode,
   PerspectiveCamera,
   PointLight,
   Raycaster,
@@ -48,6 +49,23 @@ import {
 import { createSkins, LAMP, type Skins } from "./skins";
 import { type Drawn, fill, Strokes } from "./strokes";
 import { Crowd, Row } from "./voices";
+
+/**
+ * Without a graphics card the processor has to paint every point of every frame. That can be done, but the page answers
+ * nobody for seconds on end meanwhile.
+ */
+function pretends({ backend }: WebGPURenderer) {
+  const { device, gl } = backend as {
+    device?: { adapterInfo?: { isFallbackAdapter?: boolean } } | null;
+    gl?: WebGL2RenderingContext | null;
+  };
+  if (!gl) return device?.adapterInfo?.isFallbackAdapter ?? false;
+  const more = gl.getExtension("WEBGL_debug_renderer_info");
+  const name = gl.getParameter(more?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER);
+  return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(
+    String(name),
+  );
+}
 
 export type Words = {
   /** The giant figures, one for each entry in MARKS. */
@@ -87,8 +105,10 @@ export class World {
   private dim = uniform(0);
   private pipeline: RenderPipeline;
   private plain: RenderPipeline;
+  private picture: PassNode;
   private shot: Shot | null = null;
   private page = { w: 1, h: 1, edge: -1, column: -1 };
+  private ratio = 0;
   /** Without the glow around bright things, for slower devices. */
   simple = false;
   /** How much room the page has for the giant figure of a scene, 0 to 1. All of it where nothing is said. */
@@ -101,6 +121,10 @@ export class World {
   static async open(canvas: HTMLCanvasElement, small: boolean, words: Words) {
     const renderer = new WebGPURenderer({ canvas, antialias: true });
     await renderer.init();
+    if (pretends(renderer)) {
+      renderer.dispose();
+      throw new Error("There is no graphics card to draw with.");
+    }
     return new World(renderer, canvas, small, words);
   }
 
@@ -138,7 +162,8 @@ export class World {
       this.spill,
     );
 
-    const picture = pass(scene, camera).getTextureNode();
+    this.picture = pass(scene, camera);
+    const picture = this.picture.getTextureNode();
     const from = screenUV.sub(0.5);
     const corner = oneMinus(
       smoothstep(0.3, 1, dot(from, from).mul(2)).mul(0.4),
@@ -161,7 +186,9 @@ export class World {
 
   size(w: number, h: number, ratio: number, screen: Screen) {
     const { tall, edge, column } = screen;
+    const same = this.page.w === w && this.page.h === h && this.ratio === ratio;
     this.page = { w, h, edge, column: tall ? -9 : column };
+    this.ratio = ratio;
     const work = take("work", 0, screen);
     this.gates.size(work, screen);
     // Up to where the text ends, or nearly to the edge of the screen.
@@ -190,8 +217,11 @@ export class World {
     });
     this.paper.tall = tall;
     this.gather(screen);
-    this.renderer.setPixelRatio(ratio);
-    this.renderer.setSize(w, h, false);
+    // Even the same size again would throw all buffers away, and that is a frame that comes late.
+    if (!same) {
+      this.renderer.setPixelRatio(ratio);
+      this.renderer.setSize(w, h, false);
+    }
     this.camera.aspect = w / h;
     this.shot = null;
   }
@@ -348,15 +378,21 @@ export class World {
     return { x: Math.atan2(x, z), y: Math.atan2(y, Math.hypot(x, z)) };
   }
 
-  /** Builds every shader ahead of time, so nothing stalls the first time it appears. */
-  async prepare() {
+  /**
+   * Builds shaders ahead of time, so nothing stalls the first time it appears: those of what can be seen right now, or
+   * of everything there is. The scene may be drawn meanwhile.
+   */
+  prepare(everything: boolean) {
     const hidden: Object3D[] = [];
-    this.scene.traverse((thing) => {
-      if (!thing.visible) hidden.push(thing);
-    });
+    if (everything)
+      this.scene.traverse((thing) => {
+        if (!thing.visible) hidden.push(thing);
+      });
     for (const thing of hidden) thing.visible = true;
-    await this.renderer.compileAsync(this.scene, this.camera);
+    // What there is to build is collected before this returns. For the picture, not for the canvas: those differ.
+    const done = this.picture.compileAsync(this.renderer);
     for (const thing of hidden) thing.visible = false;
+    return done;
   }
   draw() {
     (this.simple ? this.plain : this.pipeline).render();

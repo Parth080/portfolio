@@ -1,28 +1,17 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { STILL } from "@/studio/shots";
 import type { Options, Stage } from "@/studio/stage";
 
-// The check lets the server build leave the graphics code out.
-const load = () =>
-  typeof window === "undefined"
-    ? Promise.reject(new Error("The 3D scene only exists in a browser"))
-    : import("@/studio/stage");
+const load = () => import("./engine");
+/** Drawn on the server only, for the sake of a line in the page's head that has the browser fetch the 3D code at once. */
+const Early = dynamic(() => import("./engine"));
 
 /** Longer than this nobody waits for a robot: pictures take its place. */
 const PATIENCE = 25_000;
-
-/** Calls back once the browser has a moment. Safari on phones doesn't know how to say when that is. */
-function whenIdle(then: () => void) {
-  if (typeof window.requestIdleCallback === "function") {
-    const id = requestIdleCallback(then, { timeout: 1200 });
-    return () => cancelIdleCallback(id);
-  }
-  const id = setTimeout(then, 200);
-  return () => clearTimeout(id);
-}
 
 type Connection = { saveData?: boolean; effectiveType?: string };
 const spare = () => {
@@ -31,8 +20,9 @@ const spare = () => {
 };
 
 /**
- * The room behind every page. It opens as a picture of the robot in the dark; once the page has loaded the
- * 3D scene takes over from exactly there and the light comes on. It stays while visitors move between pages.
+ * The room behind every page. It opens as a picture of the robot in the dark; as soon as it can, the 3D
+ * scene takes over from exactly there and the light comes on. On phones the light is on from the beginning. The room
+ * stays while visitors move between pages.
  *
  * People who asked for less motion or less data, devices that can't do 3D and phones held sideways get pictures
  * instead: see the `calm` variant in globals.css.
@@ -94,17 +84,15 @@ export function Studio({ figures, dates, topics }: Omit<Options, "font">) {
         giveUp(error);
       }
     };
-    // The page itself comes first.
-    let forget = () => {};
-    const wait = () => {
-      forget = whenIdle(start);
-    };
-    if (document.readyState === "complete") wait();
-    else addEventListener("load", wait, { once: true });
+    // The page itself comes first: it is on screen by the time the next frame is over.
+    let soon = 0;
+    const next = requestAnimationFrame(() => {
+      soon = window.setTimeout(start);
+    });
     calm.addEventListener("change", start);
     return () => {
-      removeEventListener("load", wait);
-      forget();
+      cancelAnimationFrame(next);
+      clearTimeout(soon);
       calm.removeEventListener("change", start);
       run.abort();
       stage.current = null;
@@ -123,6 +111,8 @@ export function Studio({ figures, dates, topics }: Omit<Options, "font">) {
       className="studio"
       aria-hidden="true"
       data-home={path === "/" ? "" : undefined}
-    />
+    >
+      {typeof window === "undefined" && <Early />}
+    </div>
   );
 }

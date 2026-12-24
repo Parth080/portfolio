@@ -310,6 +310,59 @@ test("on a phone the walk shows the text of one line at a time, and tapping a na
   await context.close();
 });
 
+test("phones open with the robot in full light, and the address bar leaves the canvas alone", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 3,
+    hasTouch: true,
+    isMobile: true,
+  });
+  const page = await context.newPage();
+  const pictures: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/studio/")) pictures.push(new URL(r.url()).pathname);
+  });
+  // The 3D code never arrives, so only the picture can be there.
+  let arrive = () => {};
+  const held = new Promise<void>((done) => {
+    arrive = done;
+  });
+  await page.route(/\/chunks\/.*\.js/, async (route) => {
+    const response = await route.fetch();
+    if ((await response.body()).length > 600_000) await held;
+    await route.fulfill({ response });
+  });
+  await page.goto("/", { waitUntil: "commit" });
+  const robot = page.locator(".hero-robot");
+  await expect(robot).toHaveCSS("background-image", /lit\.webp/);
+  await expect(robot).toHaveCSS("opacity", "1");
+  await expect(page.locator(".studio canvas")).toHaveCount(0);
+  arrive();
+  await live(page);
+  await expect(robot).toHaveCSS("opacity", "0");
+  expect([...new Set(pictures)]).toEqual(["/studio/lit.webp"]);
+
+  // Setting its size, even to the same one, empties a canvas and costs a frame.
+  const sized = await page.evaluate(async () => {
+    const canvas = document.querySelector(".studio canvas");
+    if (!canvas) throw new Error("There is no canvas");
+    let times = 0;
+    const watch = new MutationObserver((all) => {
+      times += all.length;
+    });
+    watch.observe(canvas, { attributeFilter: ["width", "height"] });
+    for (let i = 0; i < 5; i++) {
+      dispatchEvent(new Event("resize"));
+      await new Promise((done) => setTimeout(done, 50));
+    }
+    return times;
+  });
+  expect(sized).toBe(0);
+  await context.close();
+});
+
 test("the voice reads another line when asked", async ({ page }) => {
   await page.goto("/");
   await live(page);
@@ -578,6 +631,26 @@ for (const when of ["while it loads", "after it has loaded"])
     expect(complaints).toEqual([]);
     await context.close();
   });
+
+test("a computer without a graphics card gets pictures, and the page keeps answering", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, "gpu", { get: () => undefined });
+    const real = WebGL2RenderingContext.prototype.getParameter;
+    WebGL2RenderingContext.prototype.getParameter = function (name) {
+      // UNMASKED_RENDERER_WEBGL
+      return name === 0x9246 ? "Google SwiftShader" : real.call(this, name);
+    };
+  });
+  const complaints = listen(page, /3D could not start/);
+  await page.goto("/");
+  await expect(page.locator(".studio[data-live=picture]")).toBeAttached();
+  await expect(page.locator(".studio canvas")).toHaveCount(0);
+  await standsStill(page);
+  await showsPictures(page);
+  expect(complaints).toEqual([]);
+});
 
 test("where the 3D scene breaks down later on, pictures take over", async ({
   page,

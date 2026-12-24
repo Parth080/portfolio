@@ -1,5 +1,5 @@
 /** Slower than this many seconds per frame looks like stuttering. */
-const LATE = 0.024;
+const LATE = 0.0195;
 /** How many frames it takes to tell. */
 const FRAMES = 50;
 
