@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { DownIcon } from "@/components/icons";
 import { PageFade } from "@/components/page-fade";
 import { ProjectCarousel } from "@/components/projects";
 import { Contact } from "@/components/sections/contact";
@@ -43,17 +42,34 @@ export default async function Home() {
           <p className="mt-5 max-w-[29rem] text-lead lg:mt-9">
             {profile.headline}
           </p>
-          <div className="mt-7 flex flex-wrap gap-3 lg:mt-9">
+          <div className="mt-7 flex flex-wrap items-center gap-x-7 gap-y-3 lg:mt-9 lg:max-xl:max-w-[30rem]">
             <Link href="#projects" className="button button-solid">
               See projects
             </Link>
-            <a href={profile.resume} download className="button button-line">
-              <DownIcon />
-              <span>
-                <span className="max-sm:sr-only">Download </span>
-                <span className="max-sm:capitalize">résumé</span>
-              </span>
-            </a>
+            <p className="hero-reach">
+              <a
+                href={`mailto:${profile.email}`}
+                className="reach-link"
+                data-say="Write me"
+              >
+                {profile.email}
+              </a>
+              <a
+                href={`tel:${profile.phone.replaceAll(" ", "")}`}
+                className="reach-link"
+                data-say="Call me"
+              >
+                {profile.phone}
+              </a>
+              <a
+                href={profile.resume}
+                download
+                className="reach-link"
+                data-say="Résumé"
+              >
+                Résumé
+              </a>
+            </p>
           </div>
           <div className="hero-robot" aria-hidden="true" />
         </section>

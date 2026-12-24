@@ -29,11 +29,6 @@ export const OutIcon = () => (
     <path d="M6.5 13.5 14 6M7.5 6H14v6.5" />
   </Icon>
 );
-export const DownIcon = () => (
-  <Icon>
-    <path d="M10 3.5v9.5M5.5 9 10 13.5 14.5 9M4 16.5h12" />
-  </Icon>
-);
 export const CopyIcon = () => (
   <Icon>
     <rect x="7" y="7" width="9.5" height="9.5" rx="1.8" />
