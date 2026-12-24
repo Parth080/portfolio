@@ -5,7 +5,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, rebuild]
+    branches: [main]
 
 permissions:
   contents: read
@@ -69,9 +69,6 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    environment:
-      name: production
-      url: ${{ vars.SITE_URL }}
     env:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
@@ -102,7 +99,9 @@ jobs:
           vercel build --prod
       - name: Upload, without visitors seeing it yet
         id: upload
-        run: echo "url=$(vercel deploy --prebuilt --prod --skip-domain --yes)" >> "$GITHUB_OUTPUT"
+        run: |
+          url=$(vercel deploy --prebuilt --prod --skip-domain --yes)
+          echo "url=$url" >> "$GITHUB_OUTPUT"
       - name: Test the new version where only we can see it
         run: node scripts/smoke.ts "${{ steps.upload.outputs.url }}"
       - name: Remember the version that is live now
