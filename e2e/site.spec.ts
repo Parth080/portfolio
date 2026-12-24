@@ -632,6 +632,26 @@ for (const when of ["while it loads", "after it has loaded"])
     await context.close();
   });
 
+test("a computer without a graphics card gets pictures, and the page keeps answering", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, "gpu", { get: () => undefined });
+    const real = WebGL2RenderingContext.prototype.getParameter;
+    WebGL2RenderingContext.prototype.getParameter = function (name) {
+      // UNMASKED_RENDERER_WEBGL
+      return name === 0x9246 ? "Google SwiftShader" : real.call(this, name);
+    };
+  });
+  const complaints = listen(page, /3D could not start/);
+  await page.goto("/");
+  await expect(page.locator(".studio[data-live=picture]")).toBeAttached();
+  await expect(page.locator(".studio canvas")).toHaveCount(0);
+  await standsStill(page);
+  await showsPictures(page);
+  expect(complaints).toEqual([]);
+});
+
 test("where the 3D scene breaks down later on, pictures take over", async ({
   page,
 }) => {

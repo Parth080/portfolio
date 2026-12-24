@@ -50,6 +50,23 @@ import { createSkins, LAMP, type Skins } from "./skins";
 import { type Drawn, fill, Strokes } from "./strokes";
 import { Crowd, Row } from "./voices";
 
+/**
+ * Without a graphics card the processor has to paint every point of every frame. That can be done, but the page answers
+ * nobody for seconds on end meanwhile.
+ */
+function pretends({ backend }: WebGPURenderer) {
+  const { device, gl } = backend as {
+    device?: { adapterInfo?: { isFallbackAdapter?: boolean } } | null;
+    gl?: WebGL2RenderingContext | null;
+  };
+  if (!gl) return device?.adapterInfo?.isFallbackAdapter ?? false;
+  const more = gl.getExtension("WEBGL_debug_renderer_info");
+  const name = gl.getParameter(more?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER);
+  return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(
+    String(name),
+  );
+}
+
 export type Words = {
   /** The giant figures, one for each entry in MARKS. */
   figures: readonly string[];
@@ -104,6 +121,10 @@ export class World {
   static async open(canvas: HTMLCanvasElement, small: boolean, words: Words) {
     const renderer = new WebGPURenderer({ canvas, antialias: true });
     await renderer.init();
+    if (pretends(renderer)) {
+      renderer.dispose();
+      throw new Error("There is no graphics card to draw with.");
+    }
     return new World(renderer, canvas, small, words);
   }
 
