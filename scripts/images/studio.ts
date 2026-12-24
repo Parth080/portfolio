@@ -279,7 +279,7 @@ async function robot({
   if (wave) world.act.wave(9);
   world.robot.face.screen.show(say);
   world.aim({ ...take(shot, 1, screen), side: 0, up: 0, mark: 0, ...change });
-  await world.prepare();
+  await world.prepare(true);
   // It glances around and blinks by chance. Here it has to do the same thing every time. Only for these steps:
   // three.js makes the names of its objects with the same function.
   const { random } = Math;
