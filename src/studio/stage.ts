@@ -43,6 +43,8 @@ const ENOUGH = { touches: 4, seconds: 2.4 };
 const PIXELS = 3_200_000;
 /** Pixels per point at most, for every step of the pace. From the third one on there is no glow either. */
 const SHARP = [2, 1.4, 1, 0.75];
+/** Whether the texts come and go with the scrolling, see globals.css. Not every browser can do that yet. */
+const FADES = globalThis.CSS?.supports("animation-timeline: view()") ?? false;
 /** How long the robot takes to wake up. */
 const WAKE = 1.7;
 
@@ -174,8 +176,11 @@ export class Stage {
   };
   private over: HTMLElement | null = null;
   /** The scenes with a giant figure, and the text that comes after each one. */
-  private scenes: { name: ShotName; view: Element; next: Element | null }[] =
-    [];
+  private scenes: {
+    name: ShotName;
+    text: HTMLElement;
+    next: Element | null;
+  }[] = [];
   /** The jobs on the page, and everything that was done there. */
   private jobs: HTMLElement[] = [];
   private things: HTMLElement[] = [];
@@ -185,20 +190,30 @@ export class Stage {
   private constructor(
     private world: World,
     private topics: readonly Topic[],
+    private fail: (error: unknown) => void,
   ) {}
 
   static async open(
     canvas: HTMLCanvasElement,
     options: Options,
     signal: AbortSignal,
+    fail: (error: unknown) => void,
   ) {
-    await document.fonts.load(`600 66px ${options.font}`);
+    // Without its typeface the robot still works.
+    await document.fonts.load(`600 66px ${options.font}`).catch(() => {});
     signal.throwIfAborted();
     const small = Math.min(innerWidth, innerHeight) < 600;
     const world = await World.open(canvas, small, options);
     try {
       signal.throwIfAborted();
-      const stage = new Stage(world, options.topics);
+      const stage = new Stage(world, options.topics, fail);
+      // Phones take the graphics card away from pages they need the memory of.
+      const { renderer } = world;
+      const stop = renderer.onDeviceLost.bind(renderer);
+      renderer.onDeviceLost = (info) => {
+        stop(info);
+        fail(new Error(info.message));
+      };
       stage.measure();
       stage.cut();
       await world.prepare();
@@ -289,9 +304,11 @@ export class Stage {
     const sections = inPage("[data-shot]");
     this.scenes = sections.flatMap((section, i) => {
       const { shot: name } = section.dataset;
-      const view = section.querySelector(":scope > .scene-view");
+      const text = section.querySelector<HTMLElement>(
+        ":scope > .scene-view > .scene-text",
+      );
       const next = sections[i + 1]?.querySelector(".scene-text, h2") ?? null;
-      return isShot(name) && view ? [{ name, view, next }] : [];
+      return isShot(name) && text ? [{ name, text, next }] : [];
     });
     this.jobs = inPage('[data-shot="work"] li[data-say]');
     // Not each for itself: on phones they are only their name and their text, without a box around both.
@@ -413,8 +430,15 @@ export class Stage {
   }
 
   private tick = (now: number) => {
-    const { world } = this;
     this.raf = requestAnimationFrame(this.tick);
+    try {
+      this.frame(now);
+    } catch (error) {
+      this.fail(error);
+    }
+  };
+  private frame(now: number) {
+    const { world } = this;
     const raw = (now - this.last) / 1000;
     this.last = now;
     const { flight } = this;
@@ -448,7 +472,7 @@ export class Stage {
     world.draw();
     speech.tell("frame", world.placed);
     if (this.pace.frame(raw)) this.measure();
-  };
+  }
 
   /**
    * How much room the page leaves the giant figures. This goes by where the texts are, not by the clock: a figure is
@@ -456,13 +480,14 @@ export class Stage {
    */
   private room() {
     return Object.fromEntries(
-      this.scenes.map(({ name, view, next }) => {
+      this.scenes.map(({ name, text, next }) => {
         // Its own text is above it only once that has come to a stand.
-        const own = 1 - view.getBoundingClientRect().top / (innerHeight * 0.08);
-        const text = next?.getBoundingClientRect().top ?? innerHeight * 2;
-        // The next scene's text can't be seen until it is further up than that, other text can right away.
-        const end = next?.matches(".scene-text") ? 0.62 : 0.96;
-        const other = (text / innerHeight - end) / 0.14;
+        const low = text.getBoundingClientRect().top - text.offsetTop;
+        const own = 1 - low / (innerHeight * 0.03);
+        const coming = next?.getBoundingClientRect().top ?? innerHeight * 2;
+        // Where the next scene's text fades in it can't be seen until it is further up than that.
+        const end = FADES && next?.matches(".scene-text") ? 0.62 : 0.96;
+        const other = (coming / innerHeight - end) / 0.14;
         return [name, clamp(Math.min(own, other))];
       }),
     );

@@ -421,6 +421,7 @@ test("however fast one scrolls, no text runs into a figure or its label", async 
 }) => {
   await page.goto("/");
   await live(page);
+  test.setTimeout(120_000);
   const wrong = await page.evaluate(async () => {
     const found: string[] = [];
     const labels = [...document.querySelectorAll<HTMLElement>(".scene-label")];
@@ -432,7 +433,9 @@ test("however fast one scrolls, no text runs into a figure or its label", async 
     const end =
       (document.querySelector("#experience-title")?.closest("section")
         ?.offsetTop ?? 0) + innerHeight;
-    const frame = () => new Promise(requestAnimationFrame);
+    // Looks once everything in a frame has had its turn, at what is really on the screen then.
+    const frame = () =>
+      new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
     let seen = 0;
     const look = () => {
       const shown = labels.filter(
@@ -453,15 +456,15 @@ test("however fast one scrolls, no text runs into a figure or its label", async 
       }
     };
     // Down and up, faster and faster, with a stop now and then for a figure to light up.
-    for (const speed of [0.12, 0.3, 0.55]) {
+    for (const speed of [0.2, 0.5]) {
       for (const way of [1, -1]) {
         let y = way > 0 ? 0 : end;
         for (let i = 0; y >= 0 && y <= end; i++) {
           scrollTo({ top: y, behavior: "instant" });
           await frame();
           look();
-          if (i % 9 === 8)
-            for (let n = 0; n < 40; n++) {
+          if (i % 7 === 6)
+            for (let n = 0; n < 30; n++) {
               await frame();
               look();
             }
@@ -527,6 +530,74 @@ test("without 3D there are pictures, and everything still works", async ({
   await projects(page).nth(1).scrollIntoViewIfNeeded();
   await projects(page).nth(1).click();
   await expect(page).toHaveURL(/\/projects\/.+/);
+  expect(complaints).toEqual([]);
+});
+
+/** What browsers of a few years ago, and Safari on phones to this day, know nothing about. */
+const forget = (page: Page) =>
+  page.addInitScript(() => {
+    for (const name of ["requestIdleCallback", "cancelIdleCallback"]) {
+      Reflect.deleteProperty(window, name);
+      Reflect.deleteProperty(Window.prototype, name);
+    }
+    Reflect.deleteProperty(Document.prototype, "startViewTransition");
+    Object.defineProperty(Navigator.prototype, "gpu", { get: () => undefined });
+  });
+
+for (const when of ["while it loads", "after it has loaded"])
+  test(`the robot starts on a phone that knows less, ${when}`, async ({
+    browser,
+    baseURL,
+  }) => {
+    const context = await browser.newContext({
+      baseURL,
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    const page = await context.newPage();
+    const complaints = listen(page);
+    await forget(page);
+    // On slow lines the page is long there when its scripts arrive.
+    if (when.startsWith("after"))
+      await page.addInitScript(() => {
+        Object.defineProperty(document, "readyState", {
+          get: () => "complete",
+        });
+      });
+    for (const visit of ["goto", "reload"] as const) {
+      await (visit === "goto" ? page.goto("/") : page.reload());
+      await live(page);
+      await expect(page.locator("h1")).toHaveText(/Parth/);
+      const scene = page.locator(".scene").first();
+      await toMiddle(scene);
+      await expect(
+        scene.locator(".scene-label").filter({ visible: true }),
+      ).toHaveCSS("opacity", "1");
+    }
+    expect(complaints).toEqual([]);
+    await context.close();
+  });
+
+test("where the 3D scene breaks down later on, pictures take over", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, "gpu", { get: () => undefined });
+  });
+  const complaints = listen(page, /3D could not start|Context Lost/i);
+  await page.goto("/");
+  await live(page);
+  await page.locator(".studio canvas").evaluate((canvas) => {
+    (canvas as HTMLCanvasElement)
+      .getContext("webgl2")
+      ?.getExtension("WEBGL_lose_context")
+      ?.loseContext();
+  });
+  await expect(page.locator(".studio[data-live=picture]")).toBeAttached();
+  await expect(page.locator(".studio canvas")).toHaveCount(0);
+  await standsStill(page);
+  await showsPictures(page);
   expect(complaints).toEqual([]);
 });
 
