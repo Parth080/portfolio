@@ -32,6 +32,14 @@ export default async function Home() {
           __html: JSON.stringify(person).replaceAll("<", "\\u003c"),
         }}
       />
+      {/* What phones open with. Style sheets would only ask for it later. */}
+      <link
+        rel="preload"
+        as="image"
+        href="/studio/lit.webp"
+        media="(max-aspect-ratio: 9/10)"
+        fetchPriority="high"
+      />
       <PageFade>
         <section data-shot="hello" className="hero shell">
           <h1 className="hero-name display">
