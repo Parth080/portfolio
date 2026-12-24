@@ -9,6 +9,7 @@ export const profile = {
   role: "AI engineer",
   location: "Bangalore, India",
   email: "abhangparth@gmail.com",
+  phone: "+91 95529 03486",
   github: "https://github.com/Parth080",
   linkedin: "https://www.linkedin.com/in/parth-abhang",
   resume: "/parth-abhang-resume.pdf",

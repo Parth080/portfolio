@@ -574,6 +574,11 @@ export class Stage {
   private caption(name: ShotName) {
     const { shot, item, question } = this;
     if (this.up < WAKE) return "";
+    if (name === "contact" || name === "hello") {
+      const at = this.over?.closest(`[data-shot="${name}"]`) && this.over;
+      const says = (at as HTMLElement | null)?.dataset.say;
+      if (says) return says;
+    }
     if (name === "contact") return this.typed.slice(-14) || "Hello";
     if (name === "work" || name === "tools") return item.at?.dataset.say ?? "";
     if (name === "page")
