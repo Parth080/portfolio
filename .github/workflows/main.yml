@@ -38,12 +38,15 @@ jobs:
 
   browser:
     name: Browser tests (${{ matrix.part }})
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.on }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        part: [site, admin]
+        include:
+          # The 3D scene needs a graphics card. Of GitHub's own machines only the Macs have one.
+          - { part: site, on: macos-latest }
+          - { part: admin, on: ubuntu-latest }
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -52,7 +55,6 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chrome
       - run: pnpm test:e2e e2e/${{ matrix.part }}.spec.ts
       - uses: actions/upload-artifact@v7
         if: failure()
